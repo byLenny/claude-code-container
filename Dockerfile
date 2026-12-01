@@ -84,27 +84,36 @@ RUN echo "Defaults always_set_home" > /etc/sudoers.d/always-set-home \
 # what makes `claude doctor` report auto-update as blocked and `claude
 # install`/`npm install -g npm` fail with a permission error when run
 # later from inside the running container as 'dev'. Pointing npm's global
-# prefix at dev's own home instead means both claude-code and npm itself
-# can update themselves at runtime with no root/sudo involved.
+# prefix at dev's own home instead means dev can manage global packages at
+# runtime with no root/sudo involved.
 #
 # `sudo -u dev claude` (see README/SETUP) resets PATH to sudo's own
 # secure_path, which doesn't include ~dev/.npm-global/bin, so the install
 # below also symlinks the binary into /usr/local/bin — on every relevant
 # PATH/secure_path, so `claude` resolves no matter how dev's shell was
-# reached. That symlink target stays valid across self-updates since npm
-# rewrites the file in place rather than moving it.
+# reached.
+#
+# The version is pinned and updates are blocked, so a release that changes
+# CLI flags can't break the unattended servers. To upgrade, bump
+# CLAUDE_CODE_VERSION, check the flags in gen-supervisor-repos.sh, and
+# rebuild. env_keep carries DISABLE_UPDATES through `sudo -u dev claude`,
+# which would otherwise drop it.
 #
 # The prefix is also persisted in dev's own ~/.npmrc below, not just the
 # env var above — belt-and-suspenders against any invocation path
 # (present or future) that inherits dev's HOME correctly but not the
 # rest of the container's environment.
+ARG CLAUDE_CODE_VERSION=2.1.333
 ENV NPM_CONFIG_PREFIX=/home/dev/.npm-global
 ENV PATH="${NPM_CONFIG_PREFIX}/bin:${PATH}"
 RUN mkdir -p "${NPM_CONFIG_PREFIX}" \
     && chown -R dev:dev "${NPM_CONFIG_PREFIX}" \
     && su -s /bin/bash -c "npm config set prefix ${NPM_CONFIG_PREFIX}" dev \
-    && su -s /bin/bash -c 'npm install -g @anthropic-ai/claude-code' dev \
-    && ln -sf "${NPM_CONFIG_PREFIX}/bin/claude" /usr/local/bin/claude
+    && su -s /bin/bash -c "npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" dev \
+    && ln -sf "${NPM_CONFIG_PREFIX}/bin/claude" /usr/local/bin/claude \
+    && echo 'Defaults env_keep += "DISABLE_UPDATES"' > /etc/sudoers.d/keep-claude-env \
+    && chmod 0440 /etc/sudoers.d/keep-claude-env
+ENV DISABLE_UPDATES=1
 
 # --- SDKMAN + JDKs (17, 21 LTS + current latest) -------------------------
 # Non-LTS Java releases (18-20, 22-24, ...) get pulled from every

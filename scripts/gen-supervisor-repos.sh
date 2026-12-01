@@ -48,7 +48,7 @@ for dir in "$WORKSPACE"/*/; do
 
     cat > "$GENERATED_DIR/claude-${repo}.conf" <<EOF
 [program:claude-${repo}]
-command=claude remote-control --spawn worktree --name "${repo}" --no-sandbox
+command=claude remote-control --spawn worktree --name "${repo}"
 directory=${dir%/}
 user=dev
 autostart=${AUTOSTART}

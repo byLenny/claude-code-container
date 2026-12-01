@@ -231,10 +231,14 @@ file and recreate the container.
 
 ## Notes / things to decide
 
-- **Sandbox flag**: sessions run with `--no-sandbox` since Docker itself is
-  already the isolation boundary here; switch to `--sandbox` per repo in
-  `scripts/gen-supervisor-repos.sh` if you want Claude Code's own
-  filesystem/network sandboxing layered on top.
+- **Sandboxing**: Claude Code's own sandbox is off by default, leaving
+  Docker as the isolation boundary. To layer it on top, set
+  `sandbox.enabled` to `true` in a Claude Code
+  [settings file](https://code.claude.com/docs/en/sandboxing) (untested
+  inside this container).
+- **Claude Code version**: pinned by `CLAUDE_CODE_VERSION` in the
+  `Dockerfile`, with updates disabled. To upgrade, bump it and run
+  `docker compose up -d --build`.
 - **Reachability**: Remote Control is outbound-HTTPS-only, so no inbound
   port-forwarding is needed for the sessions themselves — only the
   dashboard (port 8811) needs exposing, and only to devices you trust.
