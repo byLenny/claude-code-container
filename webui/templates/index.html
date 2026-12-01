@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="refresh" content="15">
-  <title>claude-dev sessions</title>
+  <title>claude-dev repositories</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <style>
     body { font-family: -apple-system, system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 2rem; }
@@ -21,6 +21,8 @@
     .no-url { color: #888; font-size: .85rem; padding: 2rem 0; text-align: center; }
     .url { font-size: .75rem; word-break: break-all; color: #8ab4f8; margin-top: .5rem; display: block; }
     .empty { color: #999; }
+    .meta-line { color: #888; font-size: .75rem; margin-top: .5rem; }
+    .approval { color: #f0d97e; font-size: .75rem; margin-bottom: .5rem; word-break: break-all; }
     .terminal-banner { background: #1b1b1b; border: 1px solid #333; border-radius: 8px;
       padding: .75rem 1rem; margin-bottom: 1.5rem; font-size: .85rem; }
     .actions { display: flex; gap: .4rem; margin-top: .75rem; flex-wrap: wrap; }
@@ -46,7 +48,7 @@
   </style>
 </head>
 <body>
-  <h1>claude-dev — Remote Control sessions</h1>
+  <h1>claude-dev — Repositories</h1>
 
   {% if not terminal_enabled %}
     <div class="terminal-banner">
@@ -59,7 +61,7 @@
   {% endif %}
 
   {% if not sessions %}
-    <p class="empty">No repo sessions configured yet. Run <code>clone-repo owner/repo</code>
+    <p class="empty">No repositories configured yet. Run <code>clone-repo owner/repo</code>
     from a terminal session (or <code>docker exec -it claude-dev clone-repo owner/repo</code>
     from the host), or clone a git repo into <code>/workspace</code> yourself and run
     <code>rescan-repos</code>.</p>
@@ -69,27 +71,36 @@
     {% for s in sessions %}
       <div class="card">
         <div class="repo">{{ s.repo }}</div>
-        <span class="status {{ s.status }}">{{ s.status }}</span>
+        <span class="status {{ s.status }}">{{ 'Server running' if s.status == 'RUNNING' else s.status }}</span>
+        {% if s.needs_approval %}
+          <div class="approval">Needs approval. In a terminal, run
+          <code>approve-repo {{ s.repo }}</code></div>
+        {% endif %}
         {% if s.has_qr %}
           <img class="qr" src="/qr/{{ s.repo }}.png" alt="QR code for {{ s.repo }}">
           <a class="url" href="{{ s.url }}" target="_blank">{{ s.url }}</a>
         {% else %}
           <div class="no-url">waiting for session URL...</div>
         {% endif %}
+        {% if s.worktrees is not none %}
+          <div class="meta-line">{{ s.worktrees }} worktree{{ '' if s.worktrees == 1 else 's' }}
+          · session status is in the Claude app</div>
+        {% endif %}
         <div class="actions">
           <form method="post" action="/session/{{ s.repo }}/start">
             <button type="submit" {{ 'disabled' if s.status in ('RUNNING', 'STARTING') else '' }}>Start</button>
           </form>
-          <form method="post" action="/session/{{ s.repo }}/restart">
+          <form method="post" action="/session/{{ s.repo }}/restart"
+                onsubmit="return confirm('Restart the {{ s.repo }} server? This affects every session in the repo.');">
             <button type="submit">Restart</button>
           </form>
           <form method="post" action="/session/{{ s.repo }}/stop"
-                onsubmit="return confirm('Stop the {{ s.repo }} session?');">
+                onsubmit="return confirm('Stop the {{ s.repo }} server? Every session in the repo stops responding.');">
             <button type="submit" class="danger"
                     {{ 'disabled' if s.status in ('STOPPED', 'EXITED', 'FATAL', 'BACKOFF') else '' }}>Stop</button>
           </form>
           <form method="post" action="/session/{{ s.repo }}/remove"
-                onsubmit="return confirm('Remove {{ s.repo }} from this list? Stops its session and hides it here -- the ./workspace/{{ s.repo }} folder is left untouched. Edit workspace/.devtools/removed-repos.txt to bring it back.');">
+                onsubmit="return confirm('Remove {{ s.repo }} from this list? Stops its server, and every session in it, and hides it here -- the ./workspace/{{ s.repo }} folder is left untouched. Edit workspace/.devtools/removed-repos.txt to bring it back.');">
             <button type="submit" class="danger">Remove</button>
           </form>
         </div>

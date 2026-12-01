@@ -81,13 +81,13 @@ if [ "$AUTHENTICATED" -eq 0 ]; then
     #  Run this once, either:                                    #
     #   - from the host:                                         #
     #       docker exec -it claude-dev sudo -u dev claude        #
-    #       then run /login inside it and accept workspace trust.#
-    #   - or, if WEB_TOKEN is set in .env, from the browser    #
+    #       then run /login inside it.                           #
+    #   - or, if WEB_TOKEN is set in .env, from the browser      #
     #       terminal at http://<host>:7681 (see SETUP.md), then  #
     #       run `claude` and /login inside it                    #
     #                                                            #
-    #  After that, this container will authenticate               #
-    #  automatically on every future start/restart.               #
+    #  Then restart, and approve each repo once with:            #
+    #    docker exec -it claude-dev sudo -u dev approve-repo X   #
     ############################################################
 
 EOF
@@ -98,7 +98,7 @@ fi
 echo "==> [5/6] Configuring browser terminal"
 bash /opt/scripts/gen-supervisor-terminal.sh
 
-echo "==> [6/6] Generating one Remote Control session per repo in $WORKSPACE"
+echo "==> [6/6] Generating one Remote Control server per repo in $WORKSPACE"
 bash /opt/scripts/gen-supervisor-repos.sh
 
 exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf

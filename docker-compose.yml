@@ -20,6 +20,8 @@ services:
       # rename doesn't silently lose its login. Safe to remove once .env
       # is updated to WEB_TOKEN.
       - TTYD_TOKEN=${TTYD_TOKEN:-}
+      # Maximum concurrent Claude sessions per repo -- see .env.example.
+      - CLAUDE_CAPACITY=${CLAUDE_CAPACITY:-4}
     ports:
       # Web UI: session list, QR codes, and controls (clone/start/stop
       # sessions) -- gated by WEB_TOKEN above when it's set. Put this

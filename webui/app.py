@@ -12,7 +12,10 @@ Small dashboard for the claude-dev container.
   (:7681) -- creating, renaming, and closing them here works the same as
   doing it from a shell; opening one in the browser attaches to whatever's
   already running, same as reconnecting to one you started there.
-- "Removing" a repo session stops it and adds it to
+- Each `claude-<repo>` program is a Remote Control *server* hosting any
+  number of sessions (up to CLAUDE_CAPACITY). Session status isn't read
+  here; the Claude app shows it.
+- "Removing" a repo stops its server and adds it to
   workspace/.devtools/removed-repos.txt so gen-supervisor-repos.sh skips
   it from then on -- the repo folder itself is never touched. This process
   runs as 'dev' with no sudo rights beyond apt-get/apt (see Dockerfile),
@@ -67,6 +70,10 @@ REMOVED_REPOS_FILE = WORKSPACE / ".devtools" / "removed-repos.txt"
 
 # claude remote-control prints a claude.ai/code session link on startup
 URL_RE = re.compile(r"https://claude\.ai/code/\S+")
+
+# Output meaning the server is waiting on an answer it can't get without a
+# terminal (see scripts/approve-repo.sh).
+APPROVAL_MARKERS = ("Workspace not trusted", "Enable Remote Control?")
 
 # tmux session names double as a `-t` target, where ':' and '.' are
 # session:window.pane separators -- keep names unambiguous. Matches the
@@ -144,6 +151,36 @@ def find_session_url(repo: str) -> str | None:
     return matches[-1] if matches else None
 
 
+def needs_approval(repo: str) -> bool:
+    """True if the server's latest output is an unanswered trust or consent
+    prompt, i.e. one printed after the last session URL."""
+    try:
+        text = (LOG_DIR / f"{repo}.log").read_text(errors="ignore")
+    except OSError:
+        return False
+    blocked_at = max(text.rfind(marker) for marker in APPROVAL_MARKERS)
+    urls = list(URL_RE.finditer(text))
+    return blocked_at > (urls[-1].start() if urls else -1)
+
+
+def count_worktrees(repo: str) -> int | None:
+    """Worktrees besides the main checkout, or None if git can't say."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(WORKSPACE / repo), "worktree", "list", "--porcelain"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    total = sum(line.startswith("worktree ") for line in proc.stdout.splitlines())
+    return max(total - 1, 0)
+
+
 def list_workspace_repos() -> list[str]:
     if not WORKSPACE.is_dir():
         return []
@@ -208,6 +245,8 @@ def index():
                 "status": proc.get("statename", "UNKNOWN"),
                 "url": url,
                 "has_qr": url is not None,
+                "needs_approval": needs_approval(repo),
+                "worktrees": count_worktrees(repo),
             }
         )
     sessions.sort(key=lambda s: s["repo"])

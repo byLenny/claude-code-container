@@ -31,6 +31,13 @@ AUTOSTART=$([ "$AUTHENTICATED" -eq 1 ] && echo true || echo false)
 # rescan-repos/clone-repo), silently killing the browser terminal.
 find "$GENERATED_DIR" -maxdepth 1 -name 'claude-*.conf' ! -name 'claude-terminal.conf' -delete
 
+# Maximum concurrent sessions per repo server (not for the whole container).
+CAPACITY="${CLAUDE_CAPACITY:-4}"
+if ! [[ "$CAPACITY" =~ ^[1-9][0-9]*$ ]]; then
+    echo "  ! CLAUDE_CAPACITY must be a positive whole number — using 4"
+    CAPACITY=4
+fi
+
 count=0
 for dir in "$WORKSPACE"/*/; do
     repo="$(basename "$dir")"
@@ -48,7 +55,7 @@ for dir in "$WORKSPACE"/*/; do
 
     cat > "$GENERATED_DIR/claude-${repo}.conf" <<EOF
 [program:claude-${repo}]
-command=claude remote-control --spawn worktree --name "${repo}"
+command=claude remote-control --spawn worktree --name "${repo}" --capacity ${CAPACITY}
 directory=${dir%/}
 user=dev
 autostart=${AUTOSTART}
@@ -62,4 +69,4 @@ EOF
     echo "  + ${repo}"
     count=$((count + 1))
 done
-echo "${count} repo session(s) configured (autostart=${AUTOSTART})"
+echo "${count} repo server(s) configured (autostart=${AUTOSTART}, capacity=${CAPACITY})"

@@ -96,8 +96,12 @@ RUN echo "Defaults always_set_home" > /etc/sudoers.d/always-set-home \
 # The version is pinned and updates are blocked, so a release that changes
 # CLI flags can't break the unattended servers. To upgrade, bump
 # CLAUDE_CODE_VERSION, check the flags in gen-supervisor-repos.sh, and
-# rebuild. env_keep carries DISABLE_UPDATES through `sudo -u dev claude`,
-# which would otherwise drop it.
+# rebuild. env_keep carries DISABLE_UPDATES and CLAUDE_CONFIG_DIR through
+# `sudo -u dev`, which would otherwise drop them.
+#
+# CLAUDE_CONFIG_DIR moves .claude.json (account details and per-repo trust)
+# from ~/.claude.json into ~/.claude, the claude-config volume, so it
+# survives container recreation.
 #
 # The prefix is also persisted in dev's own ~/.npmrc below, not just the
 # env var above — belt-and-suspenders against any invocation path
@@ -111,9 +115,10 @@ RUN mkdir -p "${NPM_CONFIG_PREFIX}" \
     && su -s /bin/bash -c "npm config set prefix ${NPM_CONFIG_PREFIX}" dev \
     && su -s /bin/bash -c "npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" dev \
     && ln -sf "${NPM_CONFIG_PREFIX}/bin/claude" /usr/local/bin/claude \
-    && echo 'Defaults env_keep += "DISABLE_UPDATES"' > /etc/sudoers.d/keep-claude-env \
+    && echo 'Defaults env_keep += "DISABLE_UPDATES CLAUDE_CONFIG_DIR"' > /etc/sudoers.d/keep-claude-env \
     && chmod 0440 /etc/sudoers.d/keep-claude-env
 ENV DISABLE_UPDATES=1
+ENV CLAUDE_CONFIG_DIR=/home/dev/.claude
 
 # --- SDKMAN + JDKs (17, 21 LTS + current latest) -------------------------
 # Non-LTS Java releases (18-20, 22-24, ...) get pulled from every
@@ -168,7 +173,8 @@ RUN chmod +x /opt/scripts/*.sh /opt/entrypoint.sh \
     && ln -sf /opt/scripts/slim-packages.sh /usr/local/bin/slim-packages \
     && ln -sf /opt/scripts/rescan-repos.sh /usr/local/bin/rescan-repos \
     && ln -sf /opt/scripts/clone-repo.sh /usr/local/bin/clone-repo \
-    && ln -sf /opt/scripts/list-repos.sh /usr/local/bin/list-repos
+    && ln -sf /opt/scripts/list-repos.sh /usr/local/bin/list-repos \
+    && ln -sf /opt/scripts/approve-repo.sh /usr/local/bin/approve-repo
 
 WORKDIR /workspace
 EXPOSE 8080 7681

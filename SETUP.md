@@ -101,7 +101,7 @@ it's shared between both: the same login works on either one.
 That password is the *only* thing gating a full, unscoped shell (sudo
 apt-get, whatever `GH_TOKEN` grants, etc. — see
 [Browser terminal](README.md#browser-terminal) in the README) *and* the
-dashboard's controls (start/stop/restart/remove repo sessions,
+dashboard's controls (start/stop/restart/remove repo servers,
 create/rename/close terminal sessions — see
 [Web dashboard](README.md#web-dashboard)), so it's worth knowing what it
 doesn't cover:
@@ -185,6 +185,7 @@ Either way, once you're at the `claude` prompt:
 2. Follow the link it prints, sign in with your Claude/Anthropic account in
    your browser, and approve the login.
 3. Back in the terminal, if it asks about trusting the workspace, accept.
+   (This doesn't cover your repos — step 5 does that.)
 4. Type `/exit` (or press `Ctrl+D`) to leave — if you used the browser
    terminal, closing the tab works too; it closes itself after you
    disconnect either way.
@@ -193,7 +194,7 @@ This login is saved in a Docker volume (`claude-config`), so it survives
 container restarts and rebuilds — you won't need to repeat this unless you
 delete that volume.
 
-Now restart so the container picks up the saved login and starts a session
+Now restart so the container picks up the saved login and starts a server
 for every repo already in `./workspace`:
 
 ```bash
@@ -210,8 +211,8 @@ docker exec -it claude-dev clone-repo owner/repo-name
 ```
 
 `list-repos` shows what you have access to; `clone-repo` clones the repo into
-`./workspace/<repo-name>` and starts its Claude Code session immediately —
-no restart needed.
+`./workspace/<repo-name>` and registers its Remote Control server
+immediately — no restart needed.
 
 **Without `GH_TOKEN`**, clone or copy the repo yourself into
 `./workspace/<name>` on the host, then run:
@@ -220,7 +221,15 @@ no restart needed.
 docker exec -it claude-dev rescan-repos
 ```
 
-Either way, each repo now has its own always-on Claude Code session.
+Either way, each repo now has its own Remote Control server. Approve each
+new repo once, so the server can run unattended:
+
+```bash
+docker exec -it claude-dev sudo -u dev approve-repo repo-name
+```
+
+Answer `y` to the prompts, then press `Ctrl+C` once the session link
+appears.
 
 (Already inside a browser terminal session or `docker exec ... bash`
 instead? Drop the `docker exec -it claude-dev` prefix and just run
@@ -233,13 +242,13 @@ Open **http://localhost:8811** in a browser on the same machine (it's bound
 to `127.0.0.1` on purpose — see the note in the README if you need to reach
 it from another device). If you set `WEB_TOKEN` in step 2, the browser
 will prompt for login here too — username `dev`, `WEB_TOKEN` as the
-password, same as the terminal. You'll see one row per repo with a status
-and a QR code.
+password, same as the terminal. You'll see one card per repo with its
+server status and a QR code.
 
 - **Mobile**: scan the QR code with the Claude mobile app.
 - **Desktop/browser**: click the link shown next to the QR code.
 
-Both connect to the same session — pick whichever's convenient.
+Both reach the same server — pick whichever's convenient.
 
 ## You're set up
 
@@ -269,6 +278,14 @@ how to switch Java versions.
 **Dashboard shows a repo as `FATAL` or missing a QR code.**
 Check its log: `docker exec -it claude-dev tail -50 /var/log/claude-sessions/<repo>.log`.
 Most often this means the Claude Code login (step 4) hasn't happened yet.
+
+**A repo says "Needs approval", or its log says `Workspace not trusted`.**
+Run `docker exec -it claude-dev sudo -u dev approve-repo <repo>` (step 5).
+
+**Claude Code asks me to log in again after upgrading.**
+Account details moved into the `claude-config` volume
+(`CLAUDE_CONFIG_DIR`). If prompted, run `/login` once more (step 4), then
+approve your repos.
 
 **`clone-repo` says "gh is not authenticated".**
 `GH_TOKEN` in `.env` is missing, empty, or expired. Update `.env` and run

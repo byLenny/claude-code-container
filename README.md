@@ -5,7 +5,7 @@
 A Docker container that runs `claude remote-control` for every git repo you
 drop into `/workspace`, keeps those sessions alive automatically, tracks
 extra apt packages in a reviewable file, and gives you a small web dashboard
-with a QR code per session so you can connect from the Claude mobile app or
+with a QR code per repo so you can connect from the Claude mobile app or
 desktop app.
 
 New here? [SETUP.md](SETUP.md) walks through first-time setup step by step.
@@ -47,7 +47,7 @@ be automated. Do it once, either from the host:
 
 ```bash
 docker exec -it claude-dev sudo -u dev claude
-# inside: run /login, finish the browser OAuth flow, accept workspace trust, then exit
+# inside: run /login, finish the browser OAuth flow, then exit
 ```
 
 or from a browser, if you set `WEB_TOKEN` in `.env` — open
@@ -60,11 +60,25 @@ and `docker compose up -d --build` afterwards — you won't need to log in
 again unless you delete that volume.
 
 Restart the container once after logging in so it picks up the credentials
-and starts the per-repo sessions automatically:
+and starts the per-repo servers automatically:
 
 ```bash
 docker compose restart
 ```
+
+## Approving a repo
+
+Claude Code asks you to trust each repo folder, and once to enable Remote
+Control. The supervised servers have no terminal to answer on, so approve
+each new repo once (the dashboard flags the ones that need it):
+
+```bash
+docker exec -it claude-dev sudo -u dev approve-repo <name>
+```
+
+Answer `y` to the prompts, then press `Ctrl+C` once the session link
+appears. Approvals are stored in the `claude-config` volume. From a browser
+terminal, run `approve-repo <name>`.
 
 ## Adding repos
 
@@ -79,8 +93,9 @@ docker exec -it claude-dev clone-repo owner/repo my-custom-name
 
 `clone-repo` accepts anything `gh repo clone` does (`owner/repo`, a full
 `https://github.com/...` URL, etc.), clones it into `./workspace/<name>`, and
-registers its Remote Control session immediately — equivalent to running
-`rescan-repos` afterwards, just in one step.
+registers its Remote Control server immediately — equivalent to running
+`rescan-repos` afterwards, just in one step. A new repo still needs
+[approving](#approving-a-repo).
 
 You can still clone (or copy) a repo into `./workspace/<name>` on the host
 yourself instead, then either:
@@ -90,12 +105,27 @@ docker exec -it claude-dev rescan-repos   # picks it up immediately, no restart
 ```
 
 or just restart the container. Either way, each repo gets its own `claude
-remote-control --spawn worktree --name <repo>` session, supervised and
+remote-control --spawn worktree --name <repo>` server, supervised and
 auto-restarted if it crashes or the network drops for a while.
+
+## Servers, sessions and worktrees
+
+- One **server** runs per repo and hosts many **sessions**, up to
+  `CLAUDE_CAPACITY` (default 4, set in `.env`).
+- Sessions you start from the app each get their own git worktree. The
+  session the server creates at startup works in the main checkout, so it
+  shares files with your terminal work there.
+- Stop, Restart and Remove act on the server, so they affect every session
+  in that repo.
+- Session status is shown in the Claude app. The dashboard only shows
+  whether the server is running and how many extra worktrees exist.
+- Don't rely on sessions resuming after a restart. `--continue` isn't used:
+  it restores only the startup session and can't be combined with `--spawn`
+  or `--capacity`.
 
 ## Removing repos
 
-The dashboard's "Remove" button on a repo's card stops its session and
+The dashboard's "Remove" button on a repo's card stops its server and
 hides it from the list — it does **not** touch `./workspace/<repo>`,
 since that'd mean deleting the checkout (and any uncommitted work in it)
 permanently. Under the hood it appends the name to
@@ -113,13 +143,13 @@ otherwise just come back on the next `rescan-repos` or container restart
 
 Open `http://<host>:8811` (bound to `127.0.0.1` in the compose file on
 purpose — put it behind Caddy/Tailscale rather than exposing it directly).
-It lists every repo's session status and a QR code for pairing the Claude
+It lists every repo's server status and a QR code for pairing the Claude
 mobile app. The URL is also shown as a link for connecting from a desktop
 browser or the Claude desktop app — both share the same session list since
 it's tied to your account, not the device.
 
 From here you can also start/restart/stop/remove a repo's Remote Control
-session (see [Removing repos](#removing-repos) above for what "remove"
+server (see [Removing repos](#removing-repos) above for what "remove"
 does and doesn't do), and, if the browser terminal is enabled,
 list/create/rename/close its `tmux` sessions (see [Browser
 terminal](#browser-terminal) below) — cloning a new repo is a
