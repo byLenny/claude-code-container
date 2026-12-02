@@ -199,6 +199,25 @@ a note instead of the link (and becomes unauthenticated itself, since it
 has no login of its own), and `docker exec -it claude-dev sudo -u dev
 bash` still works as always.
 
+## Push notifications
+
+Get a phone notification when a Claude session finishes or needs your
+input, instead of polling the dashboard. Set `NOTIFY_URLS` in `.env` to one
+or more [Apprise](https://github.com/caronc/apprise/wiki) URLs (ntfy,
+Pushover, Telegram, Discord, Slack, email, ...). Simplest: install the ntfy
+app and use `NOTIFY_URLS=ntfy://your-secret-topic`.
+
+On every container start, `install-hooks.sh` merges a `Stop` and a
+`Notification` hook into `~/.claude/settings.json` (existing settings are
+preserved). The hook sends `<repo>: finished` (with the start of Claude's
+last reply) or `<repo>: needs input`. `NOTIFY_EVENTS` (`stop,input`) picks
+which events fire, and `NOTIFY_COOLDOWN` (30s) rate-limits per session.
+Verify with:
+
+```bash
+docker exec -it claude-dev sudo -u dev notify --test
+```
+
 ## What's preloaded
 
 Every repo session starts with `git`, `python3`, `node`, `curl`, `wget`, and

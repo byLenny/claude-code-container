@@ -95,6 +95,14 @@ else
     echo "    Found persisted login — sessions will authenticate automatically."
 fi
 
+# Push-notification hooks (Stop / Notification) for every session. Merged
+# into the persisted settings.json; they no-op unless NOTIFY_URLS is set.
+su -s /bin/bash -c 'bash /opt/scripts/install-hooks.sh' dev || \
+    echo "    !! Could not register notification hooks — push notifications won't fire."
+if [ -n "${NOTIFY_URLS:-}" ]; then
+    echo "    Push notifications enabled (NOTIFY_URLS set). Test: docker exec -it claude-dev sudo -u dev notify --test"
+fi
+
 echo "==> [5/6] Configuring browser terminal"
 bash /opt/scripts/gen-supervisor-terminal.sh
 
