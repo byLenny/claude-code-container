@@ -22,19 +22,8 @@ if [ -z "${WEB_TOKEN:-}" ] && [ -n "${TTYD_TOKEN:-}" ]; then
     echo "!! TTYD_TOKEN is deprecated — rename it to WEB_TOKEN in .env." >&2
 fi
 
-echo "==> [1/6] Re-applying approved packages from $PACKAGES_FILE"
-# Non-interactive: this file only ever contains packages that were already
-# reviewed via install-packages.sh, so re-provisioning them on every boot
-# (needed because plain container recreation loses anything installed ad hoc)
-# does not need another confirmation prompt.
-# Proxy variables (set by the optional egress filter) are unset here: the
-# proxy isn't running yet, and this root-side step is deliberately direct.
-env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
-    bash /opt/scripts/install-packages.sh --yes || \
-    echo "!! Some packages in packages.txt failed to install — check the list for typos."
-rm -rf /var/lib/apt/lists/*
-
-echo "==> [2/6] Checking GitHub authentication"
+echo "==> [1/7] Checking GitHub authentication"
+# Ahead of the self-update below, so it can reach a private fork too.
 if [ -n "${GH_TOKEN:-}" ]; then
     # gh reads GH_TOKEN from the environment automatically — this just
     # wires plain `git clone`/`git push` over https to use it too, so
@@ -48,7 +37,45 @@ else
     echo "    over https still work without it."
 fi
 
-echo "==> [3/6] Checking for optional Docker socket access"
+echo "==> [2/7] Self-update from origin"
+# /opt/app is a git checkout of this project (see the Dockerfile); pull the
+# branch it tracks so a plain container restart picks up new commits without
+# a rebuild. Never fatal -- offline, the image's own copy is used. Set
+# AUTO_UPDATE=0 in .env to skip this on boot (the dashboard's update button
+# and `update-self` still work). ENTRYPOINT_REEXEC stops the re-exec below
+# from looping.
+if [ "${AUTO_UPDATE:-1}" = "0" ]; then
+    echo "    AUTO_UPDATE=0 — skipping."
+elif [ -n "${ENTRYPOINT_REEXEC:-}" ]; then
+    echo "    (just updated before the re-exec)"
+else
+    entrypoint_before=$(sha256sum /opt/entrypoint.sh)
+    # Proxy variables (set by the optional egress filter) are unset: the
+    # proxy isn't running yet, so this step goes direct, like the package one.
+    su -s /bin/bash -c 'env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy bash /opt/scripts/update-self.sh --boot' dev || \
+        echo "!! Self-update failed — continuing with the code already here."
+    # This script may itself have just been replaced, and bash reads it
+    # incrementally -- start over from the new copy rather than continuing
+    # with a stale one.
+    if [ "$(sha256sum /opt/entrypoint.sh)" != "$entrypoint_before" ]; then
+        echo "    entrypoint.sh changed — restarting it."
+        ENTRYPOINT_REEXEC=1 exec /opt/entrypoint.sh
+    fi
+fi
+
+echo "==> [3/7] Re-applying approved packages from $PACKAGES_FILE"
+# Non-interactive: this file only ever contains packages that were already
+# reviewed via install-packages.sh, so re-provisioning them on every boot
+# (needed because plain container recreation loses anything installed ad hoc)
+# does not need another confirmation prompt.
+# Proxy variables (set by the optional egress filter) are unset here: the
+# proxy isn't running yet, and this root-side step is deliberately direct.
+env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+    bash /opt/scripts/install-packages.sh --yes || \
+    echo "!! Some packages in packages.txt failed to install — check the list for typos."
+rm -rf /var/lib/apt/lists/*
+
+echo "==> [4/7] Checking for optional Docker socket access"
 DOCKER_SOCK=/var/run/docker.sock
 if [ -S "$DOCKER_SOCK" ]; then
     SOCK_GID=$(stat -c '%g' "$DOCKER_SOCK")
@@ -65,7 +92,7 @@ else
     echo "     docker-compose.docker-access.yml to enable it.)"
 fi
 
-echo "==> [4/6] Checking Claude Code authentication"
+echo "==> [5/7] Checking Claude Code authentication"
 mkdir -p "$CLAUDE_HOME"
 chown -R dev:dev /home/dev
 AUTHENTICATED=0
@@ -112,10 +139,10 @@ if [ -n "${NOTIFY_URLS:-}" ]; then
     echo "    Push notifications enabled (NOTIFY_URLS set). Test: docker exec -it claude-dev sudo -u dev notify --test"
 fi
 
-echo "==> [5/6] Configuring browser terminal"
+echo "==> [6/7] Configuring browser terminal"
 bash /opt/scripts/gen-supervisor-terminal.sh
 
-echo "==> [6/6] Generating one Remote Control server per repo in $WORKSPACE"
+echo "==> [7/7] Generating one Remote Control server per repo in $WORKSPACE"
 bash /opt/scripts/gen-supervisor-repos.sh
 
 echo "==> Egress filter (optional)"

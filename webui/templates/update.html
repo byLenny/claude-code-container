@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>claude-dev update</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 2rem; }
+    h1 { font-weight: 600; }
+    pre { background: #1b1b1b; border: 1px solid #333; border-radius: 8px; padding: .75rem 1rem;
+      max-width: 720px; white-space: pre-wrap; word-break: break-word; font-size: .8rem; }
+    .note { color: #888; font-size: .85rem; max-width: 720px; }
+    .ok { color: #7ee2a0; }
+    .bad { color: #f08e8e; }
+    form { display: inline-block; margin: 0 .4rem 0 0; }
+    button, .btn { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 6px;
+      padding: .4rem .8rem; font-size: .85rem; cursor: pointer; text-decoration: none; display: inline-block; }
+    button:hover, .btn:hover { background: #353535; }
+  </style>
+</head>
+<body>
+  <h1>claude-dev — Update</h1>
+
+  {% if failed %}
+    <p class="bad">The update did not complete.</p>
+  {% elif mode == 'apply' %}
+    <p class="ok" id="status">Updated. The container is restarting — this page returns to the
+    dashboard as soon as it is back up.</p>
+  {% elif available %}
+    <p class="ok">An update is available.</p>
+  {% else %}
+    <p class="ok">Nothing to update.</p>
+  {% endif %}
+
+  <pre>{{ output or '(no output)' }}</pre>
+
+  {% if version %}
+    <p class="note">Running: <code>{{ version }}</code></p>
+  {% endif %}
+
+  {% if mode == 'apply' and not failed %}
+    <script>
+      // The restart lands a few seconds after this page does. Wait for the
+      // dashboard to go away and come back; if it never seems to go away
+      // (restart didn't take), fall back to the dashboard after a minute.
+      var sawDown = false, started = Date.now();
+      function poll() {
+        fetch('/', { cache: 'no-store' }).then(function (r) {
+          if (r.ok && (sawDown || Date.now() - started > 60000)) {
+            window.location.href = '/';
+          } else {
+            setTimeout(poll, 2000);
+          }
+        }).catch(function () {
+          sawDown = true;
+          setTimeout(poll, 2000);
+        });
+      }
+      setTimeout(poll, 2000);
+    </script>
+  {% else %}
+    <p>
+      {% if available %}
+        <form method="post" action="/update/apply"
+              onsubmit="return confirm('Update and restart the container? Every Remote Control server and terminal session in it stops and comes back up.');">
+          <button type="submit">Update &amp; restart</button>
+        </form>
+      {% endif %}
+      <a class="btn" href="/">Back to dashboard</a>
+    </p>
+  {% endif %}
+</body>
+</html>

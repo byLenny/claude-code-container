@@ -378,6 +378,44 @@ filesystem. Only enable it if that tradeoff is acceptable for this box.
 To turn it back off, go back to `docker compose up -d` without the override
 file and recreate the container.
 
+## Updating
+
+The container keeps itself on the latest `main` of this project:
+
+- **On build** — the image clones `main` from GitHub instead of copying your
+  working folder (`APP_BRANCH` / `APP_REPO` build args pick another branch
+  or a public fork). A rebuild only re-clones when `main` has moved. This
+  means **uncommitted local edits aren't in the image** — push them to a
+  branch and build with `--build-arg APP_BRANCH=<branch>`.
+- **On start** — `entrypoint.sh` fast-forwards that checkout (`/opt/app`)
+  before doing anything else, so a plain `docker compose restart` picks up
+  new commits without a rebuild. It never blocks startup: offline, the
+  image's own copy is used. Set `AUTO_UPDATE=0` in `.env` to turn this off.
+- **On demand, from inside** — the dashboard's *Software* section has
+  **Check for updates** and **Update & restart**, and the same thing is
+  available from any terminal:
+
+  ```bash
+  update-self             # fetch and apply, no restart
+  update-self --check     # just report (exit code 10 = update available)
+  update-self --restart   # fetch, apply, then restart the container
+  ```
+
+  A restart stops supervisord, so the container exits and Docker's
+  `restart: unless-stopped` brings it back up on the new code. Every Remote
+  Control server and terminal session in it restarts too. Don't remove the
+  restart policy, or the container will stay down.
+
+An update replaces `entrypoint.sh`, `scripts/`, `webui/` and
+`supervisord.conf`; local edits to `/opt/app` are discarded. It can't change
+the image itself — if the `Dockerfile` or `webui/requirements.txt` differ from
+what the image was built with, `update-self` and the dashboard say so, and you
+rebuild on the host with `docker compose up -d --build`.
+
+The dashboard's update button is as protected as the rest of it: with
+`WEB_TOKEN` unset, anyone who can reach the dashboard can trigger it (it
+only ever pulls this project's own branch, never anything they supply).
+
 ## Notes / things to decide
 
 - **Sandboxing**: Claude Code's own sandbox is off by default, leaving
@@ -387,7 +425,8 @@ file and recreate the container.
   inside this container).
 - **Claude Code version**: pinned by `CLAUDE_CODE_VERSION` in the
   `Dockerfile`, with updates disabled. To upgrade, bump it and run
-  `docker compose up -d --build`.
+  `docker compose up -d --build` (the [self-update](#updating) can't do
+  this — it never touches the image).
 - **Reachability**: Remote Control is outbound-HTTPS-only, so no inbound
   port-forwarding is needed for the sessions themselves — only the
   dashboard (port 8811) needs exposing, and only to devices you trust.

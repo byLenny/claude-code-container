@@ -23,6 +23,10 @@ Small dashboard for the claude-dev container.
   root -- it only touches dev-owned paths) plus supervisord's XML-RPC
   reloadConfig/removeProcessGroup, the RPC equivalent of `supervisorctl
   reread && update`.
+- "Check for updates" / "Update & restart" run scripts/update-self.sh, which
+  fast-forwards the /opt/app checkout this very process is running from and
+  then (for the restart) shuts supervisord down so Docker's restart policy
+  brings the whole container back on the new code.
 - Requires the same WEB_TOKEN as the browser terminal (HTTP Basic Auth,
   username 'dev') whenever one is set -- this page can start/stop repo
   sessions and manage terminal sessions, not just view them, so it needs
@@ -67,6 +71,10 @@ SUPERVISOR_RPC = "http://127.0.0.1:9001/RPC2"
 LOG_DIR = Path("/var/log/claude-sessions")
 WORKSPACE = Path("/workspace")
 SCRIPTS_DIR = Path("/opt/scripts")
+APP_DIR = Path("/opt/app")
+UPDATE_SCRIPT = SCRIPTS_DIR / "update-self.sh"
+# update-self.sh --check exits with this when origin has newer commits.
+UPDATE_AVAILABLE_EXIT = 10
 REMOVED_REPOS_FILE = WORKSPACE / ".devtools" / "removed-repos.txt"
 # Optional egress filter (scripts/setup-egress.sh): status file written at
 # container start, the allowlist the proxy re-reads on change, and the
@@ -278,6 +286,40 @@ def environment_info() -> str:
     return proc.stdout.strip()
 
 
+def running_version() -> str | None:
+    """'<short sha> <subject>' of the checked-out commit this dashboard is
+    running from, or None if /opt/app isn't a git checkout (older image)."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(APP_DIR), "log", "-1", "--format=%h %s"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip() or None
+
+
+def run_update_script(*args: str) -> tuple[int, str]:
+    """Run update-self.sh, returning (exit code, combined output). A hang or
+    a missing script is reported as a failure instead of raising."""
+    try:
+        proc = subprocess.run(
+            ["bash", str(UPDATE_SCRIPT), *args],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, f"Could not run the update script: {exc}"
+    return proc.returncode, (proc.stdout + proc.stderr).strip()
+
+
 def list_workspace_repos() -> list[str]:
     if not WORKSPACE.is_dir():
         return []
@@ -359,6 +401,7 @@ def index():
         egress=egress_status(),
         egress_allowlist=read_egress_allowlist(),
         egress_denied=recent_egress_denials(),
+        version=running_version(),
     )
 
 
@@ -469,6 +512,34 @@ def egress_change(action: str):
     if egress_status() and action in ("add", "remove"):
         egress_edit(request.form.get("host", ""), add=action == "add")
     return redirect(url_for("index"))
+
+
+@app.route("/update/check", methods=["POST"])
+def update_check():
+    code, output = run_update_script("--check")
+    return render_template(
+        "update.html",
+        mode="check",
+        output=output,
+        available=code == UPDATE_AVAILABLE_EXIT,
+        failed=code not in (0, UPDATE_AVAILABLE_EXIT),
+        version=running_version(),
+    )
+
+
+@app.route("/update/apply", methods=["POST"])
+def update_apply():
+    # On success the script has already scheduled the restart (a few seconds
+    # out, so this response gets back first); on failure it hasn't.
+    code, output = run_update_script("--restart")
+    return render_template(
+        "update.html",
+        mode="apply",
+        output=output,
+        available=False,
+        failed=code != 0,
+        version=running_version(),
+    )
 
 
 if __name__ == "__main__":

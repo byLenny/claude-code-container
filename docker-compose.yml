@@ -41,6 +41,10 @@ services:
       - NOTIFY_URLS=${NOTIFY_URLS:-}
       - NOTIFY_EVENTS=${NOTIFY_EVENTS:-stop,input}
       - NOTIFY_COOLDOWN=${NOTIFY_COOLDOWN:-30}
+
+      # Pull the latest commit of the branch the image was built from every
+      # time the container starts -- see .env.example. 0 disables it.
+      - AUTO_UPDATE=${AUTO_UPDATE:-1}
     ports:
       # Web UI: session list, QR codes, and controls (clone/start/stop
       # sessions) -- gated by WEB_TOKEN above when it's set. Put this

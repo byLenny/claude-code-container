@@ -197,18 +197,37 @@ RUN export IMAGE_VARIANT="${IMAGE_VARIANT}" JDK17_VERSION="${JDK17_VERSION}" JDK
 ENV JAVA_HOME=/home/dev/.sdkman/candidates/java/current
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
-# --- Web UI dependencies --------------------------------------------------
-COPY webui/requirements.txt /opt/webui/requirements.txt
-RUN pip3 install --break-system-packages --no-cache-dir -r /opt/webui/requirements.txt
-
-# --- App files ------------------------------------------------------------
-COPY scripts/ /opt/scripts/
-COPY webui/ /opt/webui/
-COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-COPY entrypoint.sh /opt/entrypoint.sh
-RUN chmod +x /opt/scripts/*.sh /opt/entrypoint.sh \
-    && mkdir -p /var/log/claude-sessions /etc/supervisor/generated \
-    && chown -R dev:dev /opt/scripts /opt/webui /var/log/claude-sessions /etc/supervisor/generated \
+# --- App files: a git checkout of this project's own main branch ----------
+# The image clones the project rather than COPYing the build context, so
+# every build gets the latest main -- and, because /opt/app stays a real
+# checkout owned by 'dev', entrypoint.sh and the dashboard can fast-forward
+# it later without a rebuild (scripts/update-self.sh). /opt/scripts,
+# /opt/webui and /opt/entrypoint.sh are symlinks into it so every existing
+# path keeps working.
+#
+# Consequence: local, uncommitted edits to this project are NOT in the
+# image -- push them to a branch and build with --build-arg APP_BRANCH=<it>.
+# Point APP_REPO at a fork the same way (public repos only: there is no
+# token at build time).
+#
+# The ADD below is only a cache-buster. It fetches the branch's current
+# commit id; BuildKit re-validates remote ADDs, so when the branch moves
+# this layer and everything after it rebuilds, and otherwise they're cached.
+ARG APP_REPO=byLenny/claude-code-container
+ARG APP_BRANCH=main
+ADD https://api.github.com/repos/${APP_REPO}/git/refs/heads/${APP_BRANCH} /tmp/app-ref.json
+RUN git clone --branch "${APP_BRANCH}" "https://github.com/${APP_REPO}.git" /opt/app \
+    && rm -f /tmp/app-ref.json \
+    && git -C /opt/app rev-parse HEAD > /opt/app-build-rev \
+    && git -C /opt/app config core.fileMode false \
+    && pip3 install --break-system-packages --no-cache-dir -r /opt/app/webui/requirements.txt \
+    && mkdir -p /var/log/claude-sessions /etc/supervisor/generated /etc/supervisor/conf.d \
+    && ln -sfn /opt/app/scripts /opt/scripts \
+    && ln -sfn /opt/app/webui /opt/webui \
+    && ln -sf /opt/app/supervisord.conf /etc/supervisor/conf.d/supervisord.conf \
+    && ln -sf /opt/app/entrypoint.sh /opt/entrypoint.sh \
+    && chmod +x /opt/app/scripts/*.sh /opt/app/entrypoint.sh \
+    && chown -R dev:dev /opt/app /var/log/claude-sessions /etc/supervisor/generated \
     && ln -sf /opt/scripts/add-package.sh /usr/local/bin/add-package \
     && ln -sf /opt/scripts/install-packages.sh /usr/local/bin/install-packages \
     && ln -sf /opt/scripts/slim-packages.sh /usr/local/bin/slim-packages \
@@ -216,7 +235,8 @@ RUN chmod +x /opt/scripts/*.sh /opt/entrypoint.sh \
     && ln -sf /opt/scripts/clone-repo.sh /usr/local/bin/clone-repo \
     && ln -sf /opt/scripts/list-repos.sh /usr/local/bin/list-repos \
     && ln -sf /opt/scripts/approve-repo.sh /usr/local/bin/approve-repo \
-    && ln -sf /opt/scripts/notify.sh /usr/local/bin/notify
+    && ln -sf /opt/scripts/notify.sh /usr/local/bin/notify \
+    && ln -sf /opt/scripts/update-self.sh /usr/local/bin/update-self
 
 WORKDIR /workspace
 EXPOSE 8080 7681
