@@ -106,6 +106,8 @@ su -s /bin/bash -c 'bash /opt/scripts/bootstrap.sh' dev || \
 # into the persisted settings.json; they no-op unless NOTIFY_URLS is set.
 su -s /bin/bash -c 'bash /opt/scripts/install-hooks.sh' dev || \
     echo "    !! Could not register notification hooks — push notifications won't fire."
+su -s /bin/bash -c 'bash /opt/scripts/install-mcp.sh' dev || \
+    echo "    !! Could not register the headless browser tool."
 if [ -n "${NOTIFY_URLS:-}" ]; then
     echo "    Push notifications enabled (NOTIFY_URLS set). Test: docker exec -it claude-dev sudo -u dev notify --test"
 fi
