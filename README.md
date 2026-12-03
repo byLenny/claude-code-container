@@ -218,6 +218,16 @@ Verify with:
 docker exec -it claude-dev sudo -u dev notify --test
 ```
 
+## First-start defaults
+
+`bootstrap.sh` runs at every start. It sets the git identity from
+`GIT_USER_NAME` / `GIT_USER_EMAIL` (re-applied each time, because
+`~/.gitconfig` isn't persisted), and — only the first time — seeds
+`~/.claude/CLAUDE.md` with a short note telling Claude about this
+container. A sentinel file (`~/.claude/.bootstrapped`) stops it re-seeding,
+so edits or deletions you make to that `CLAUDE.md` stick. An existing
+`CLAUDE.md` is never overwritten; delete the sentinel to re-seed.
+
 ## What's preloaded
 
 Every repo session starts with `git`, `python3`, `node`, `curl`, `wget`, and

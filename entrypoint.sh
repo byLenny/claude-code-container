@@ -95,6 +95,10 @@ else
     echo "    Found persisted login — sessions will authenticate automatically."
 fi
 
+# First-start defaults (git identity, user-level CLAUDE.md) -- see bootstrap.sh.
+su -s /bin/bash -c 'bash /opt/scripts/bootstrap.sh' dev || \
+    echo "    !! bootstrap.sh failed — continuing without first-start defaults."
+
 # Push-notification hooks (Stop / Notification) for every session. Merged
 # into the persisted settings.json; they no-op unless NOTIFY_URLS is set.
 su -s /bin/bash -c 'bash /opt/scripts/install-hooks.sh' dev || \

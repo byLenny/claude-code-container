@@ -2,7 +2,7 @@
 
 Notes gathered while surveying other Docker + Claude Code setups (HolyClaude, HolyCode, ClaudeBox, claude-code-docker, and Anthropic's own Remote Control). Not a commitment to build any of these — just a running list of patterns worth considering.
 
-## Bootstrap-once pattern (from HolyClaude)
+## Bootstrap-once pattern (from HolyClaude) — DONE (see README)
 On first container start, run a `bootstrap.sh` that sets up default settings, a memory template, and git identity — then drop a sentinel file (e.g. `.bootstrapped`) so it never re-runs. Means re-pulling the image or restarting the container doesn't clobber customizations. Fits naturally into the existing supervisord startup sequence.
 
 ## Per-repo auth/config isolation (from ClaudeBox)
