@@ -51,6 +51,29 @@ RUN install -m 0755 -d /etc/apt/keyrings \
     && apt-get install -y --no-install-recommends gh \
     && rm -rf /var/lib/apt/lists/*
 
+# --- Headless browser tool: Playwright MCP + Chromium (full variant only) --
+# Gives each Claude session a browser it can drive as an MCP tool (see
+# scripts/install-mcp.sh, which registers it at start). Installed globally
+# under /usr/local via an explicit --prefix because NPM_CONFIG_PREFIX
+# (set further down, for 'dev') would otherwise redirect a root install.
+# Chromium goes to a shared path so 'dev' can use what root installed.
+# --with-deps pulls Chromium's system libraries via apt.
+#
+# UNVERIFIED: written without being able to run this build -- check it
+# builds, then pin PLAYWRIGHT_MCP_VERSION to the version it resolved
+# ("latest" here) like CLAUDE_CODE_VERSION is pinned.
+ARG PLAYWRIGHT_MCP_VERSION=latest
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
+RUN if [ "$IMAGE_VARIANT" = "full" ]; then \
+        npm install -g --prefix /usr/local "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
+        && apt-get update \
+        && (cd /usr/local/lib/node_modules/@playwright/mcp \
+            && npx --no-install playwright install --with-deps chromium) \
+        && chmod -R a+rX /opt/pw-browsers \
+        && rm -rf /var/lib/apt/lists/* \
+        && playwright-mcp --help >/dev/null; \
+    fi
+
 # --- ttyd — browser-based terminal, gated by WEB_TOKEN ---------------------
 # General-purpose multi-session shell access as 'dev' (see
 # scripts/gen-supervisor-terminal.sh and scripts/terminal-attach.sh), used

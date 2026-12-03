@@ -218,6 +218,25 @@ Verify with:
 docker exec -it claude-dev sudo -u dev notify --test
 ```
 
+## Headless browser (full image)
+
+The default `full` image includes Playwright MCP and Chromium, registered
+at start (`scripts/install-mcp.sh`) as a user-scope MCP server named
+`playwright`. Claude Code starts one MCP server process per session, so each
+session drives its own headless browser (`--isolated`, in-memory profile).
+Ask Claude to open a page, click through it, fill a form or screenshot it;
+`/mcp` in a session shows it. `IMAGE_VARIANT=slim` leaves it out.
+
+Things to know:
+- Chromium runs with `--no-sandbox` (a default container can't grant the
+  privileges its own sandbox needs), so treat pages it opens as untrusted.
+- With the [network allowlist](#optional-network-allowlist) on, the browser
+  goes through the proxy too: sites it visits must be allowlisted.
+- Agent-board tasks can't use it unless you add `mcp__playwright` to
+  `BOARD_ALLOWED_TOOLS`.
+- The Dockerfile install step was written without being run; the Playwright
+  MCP version is `latest` until pinned (`PLAYWRIGHT_MCP_VERSION`).
+
 ## Agent board
 
 The dashboard's **Agent board** lets you queue work per repo instead of
