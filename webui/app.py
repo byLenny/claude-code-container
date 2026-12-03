@@ -262,6 +262,22 @@ def board_view() -> dict:
     return {"paused": data["paused"], "columns": columns}
 
 
+def environment_info() -> str:
+    """Output of environment-info.sh (also what Claude gets at session
+    start), for the dashboard's Environment panel."""
+    try:
+        proc = subprocess.run(
+            ["bash", str(SCRIPTS_DIR / "environment-info.sh")],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "(environment info unavailable)"
+    return proc.stdout.strip()
+
+
 def list_workspace_repos() -> list[str]:
     if not WORKSPACE.is_dir():
         return []
@@ -339,6 +355,7 @@ def index():
         terminal_sessions=list_tmux_sessions() if terminal_enabled else [],
         repo_names=list_workspace_repos(),
         board=board_view(),
+        environment=environment_info(),
         egress=egress_status(),
         egress_allowlist=read_egress_allowlist(),
         egress_denied=recent_egress_denials(),
