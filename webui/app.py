@@ -42,6 +42,7 @@ import subprocess
 import xmlrpc.client
 from pathlib import Path
 
+import board
 import qrcode
 from flask import Flask, Response, redirect, render_template, request, url_for
 
@@ -70,6 +71,7 @@ REMOVED_REPOS_FILE = WORKSPACE / ".devtools" / "removed-repos.txt"
 # Optional egress filter (scripts/setup-egress.sh): status file written at
 # container start, the allowlist the proxy re-reads on change, and the
 # proxy's log, where blocked requests show up as "DENY host:port".
+BOARD_LOG_DIR = LOG_DIR
 EGRESS_STATUS_FILE = Path("/run/egress-status")
 EGRESS_ALLOWLIST_FILE = WORKSPACE / ".devtools" / "egress-allowlist.txt"
 EGRESS_LOG_FILE = LOG_DIR / "egress.log"
@@ -242,6 +244,24 @@ def egress_edit(entry: str, add: bool) -> None:
     EGRESS_ALLOWLIST_FILE.write_text("".join(f"{ln}\n" for ln in lines))
 
 
+def board_view() -> dict:
+    """Agent-board data for the template: tasks grouped by column, newest
+    first within a column (oldest first for the todo queue, which is run
+    in that order)."""
+    data = board.load()
+    tasks = data["tasks"]
+    columns = {
+        "todo": sorted((t for t in tasks if t["status"] == "todo"), key=lambda t: t["created"]),
+        "running": [t for t in tasks if t["status"] == "running"],
+        "done": [t for t in tasks if t["status"] == "done"],
+        "failed": [t for t in tasks if t["status"] in ("failed", "cancelled")],
+    }
+    for key in ("done", "failed"):
+        columns[key].sort(key=lambda t: t.get("finished", 0), reverse=True)
+        columns[key] = columns[key][:10]
+    return {"paused": data["paused"], "columns": columns}
+
+
 def list_workspace_repos() -> list[str]:
     if not WORKSPACE.is_dir():
         return []
@@ -318,6 +338,7 @@ def index():
         terminal_enabled=terminal_enabled,
         terminal_sessions=list_tmux_sessions() if terminal_enabled else [],
         repo_names=list_workspace_repos(),
+        board=board_view(),
         egress=egress_status(),
         egress_allowlist=read_egress_allowlist(),
         egress_denied=recent_egress_denials(),
@@ -383,6 +404,47 @@ def close_terminal(name: str):
     if SESSION_NAME_RE.match(name):
         subprocess.run(["tmux", "kill-session", "-t", name], check=False)
     return redirect(url_for("index"))
+
+
+@app.route("/board/add", methods=["POST"])
+def board_add():
+    repo = request.form.get("repo", "")
+    prompt = request.form.get("prompt", "").strip()
+    if repo in list_workspace_repos() and prompt:
+        board.add_task(repo, prompt)
+    return redirect(url_for("index"))
+
+
+@app.route("/board/pause", methods=["POST"])
+def board_pause():
+    board.toggle_paused()
+    return redirect(url_for("index"))
+
+
+@app.route("/board/<task_id>/<action>", methods=["POST"])
+def board_task_action(task_id: str, action: str):
+    if re.match(board.TASK_ID_RE, task_id):
+        if action == "cancel":
+            board.request_cancel(task_id)
+        elif action == "retry":
+            board.retry_task(task_id)
+        elif action == "delete":
+            board.delete_task(task_id)
+    return redirect(url_for("index"))
+
+
+@app.route("/board/<task_id>/log")
+def board_log(task_id: str):
+    if not re.match(board.TASK_ID_RE, task_id):
+        return Response(status=404)
+    try:
+        with open(BOARD_LOG_DIR / f"board-{task_id}.log", "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(fh.tell() - 200_000, 0))
+            text = fh.read().decode(errors="replace")
+    except OSError:
+        text = "(no output yet)"
+    return Response(text, mimetype="text/plain")
 
 
 @app.route("/egress/<action>", methods=["POST"])
