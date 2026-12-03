@@ -11,7 +11,7 @@ ClaudeBox gives each project its own image, auth state, shell history, and confi
 ## Network allowlist per session (from ClaudeBox)
 ClaudeBox has a `firewall allowlist` command to view/edit which domains a container can reach. Worth adding given the dashboard has optional Docker socket access — a visible, editable egress allowlist per session would limit blast radius if a session does something unexpected. Could pair well with the existing homelab Gluetun+Mullvad egress setup.
 
-## Push notifications on session completion/input-needed (from HolyClaude)
+## Push notifications on session completion/input-needed (from HolyClaude) — DONE (see README)
 HolyClaude integrates Apprise (100+ notification services) to ping when a long session finishes or needs input. Given the whole point of this project is phone-based control, this is probably the highest-value addition on this list — avoids having to poll the dashboard.
 
 ## Version-pinned Claude Code CLI (from claude-code-docker)

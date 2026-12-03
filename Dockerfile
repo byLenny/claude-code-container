@@ -174,7 +174,8 @@ RUN chmod +x /opt/scripts/*.sh /opt/entrypoint.sh \
     && ln -sf /opt/scripts/rescan-repos.sh /usr/local/bin/rescan-repos \
     && ln -sf /opt/scripts/clone-repo.sh /usr/local/bin/clone-repo \
     && ln -sf /opt/scripts/list-repos.sh /usr/local/bin/list-repos \
-    && ln -sf /opt/scripts/approve-repo.sh /usr/local/bin/approve-repo
+    && ln -sf /opt/scripts/approve-repo.sh /usr/local/bin/approve-repo \
+    && ln -sf /opt/scripts/notify.sh /usr/local/bin/notify
 
 WORKDIR /workspace
 EXPOSE 8080 7681

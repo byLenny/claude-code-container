@@ -22,6 +22,11 @@ services:
       - TTYD_TOKEN=${TTYD_TOKEN:-}
       # Maximum concurrent Claude sessions per repo -- see .env.example.
       - CLAUDE_CAPACITY=${CLAUDE_CAPACITY:-4}
+      # Push notifications when a session finishes or needs input -- see
+      # .env.example. Optional: leave NOTIFY_URLS unset to disable.
+      - NOTIFY_URLS=${NOTIFY_URLS:-}
+      - NOTIFY_EVENTS=${NOTIFY_EVENTS:-stop,input}
+      - NOTIFY_COOLDOWN=${NOTIFY_COOLDOWN:-30}
     ports:
       # Web UI: session list, QR codes, and controls (clone/start/stop
       # sessions) -- gated by WEB_TOKEN above when it's set. Put this
