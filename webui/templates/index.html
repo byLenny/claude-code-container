@@ -2,306 +2,384 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>claude-dev repositories</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>claude-dev dashboard</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <style>
-    body { font-family: -apple-system, system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 2rem; }
-    h1 { font-weight: 600; }
-    h2 { font-weight: 600; font-size: 1.1rem; margin: 2.5rem 0 1rem; }
-    .grid { display: flex; flex-wrap: wrap; gap: 1.25rem; }
-    .card { background: #1b1b1b; border: 1px solid #333; border-radius: 10px; padding: 1rem 1.25rem; width: 220px; }
-    .repo { font-weight: 600; font-size: 1.05rem; margin-bottom: .4rem; word-break: break-all; }
-    .status { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; margin-bottom: .75rem; }
-    .status.RUNNING { background: #1f4d2e; color: #7ee2a0; }
-    .status.STARTING { background: #4d451f; color: #f0d97e; }
-    .status.STOPPED, .status.FATAL, .status.EXITED, .status.BACKOFF { background: #4d1f1f; color: #f08e8e; }
-    .status.UNKNOWN { background: #333; color: #aaa; }
-    img.qr { width: 100%; border-radius: 6px; background: #fff; padding: 6px; box-sizing: border-box; }
-    .no-url { color: #888; font-size: .85rem; padding: 2rem 0; text-align: center; }
-    .url { font-size: .75rem; word-break: break-all; color: #8ab4f8; margin-top: .5rem; display: block; }
-    .empty { color: #999; }
-    .meta-line { color: #888; font-size: .75rem; margin-top: .5rem; }
-    .approval { color: #f0d97e; font-size: .75rem; margin-bottom: .5rem; word-break: break-all; }
-    .terminal-banner { background: #1b1b1b; border: 1px solid #333; border-radius: 8px;
-      padding: .75rem 1rem; margin-bottom: 1.5rem; font-size: .85rem; }
-    .actions { display: flex; gap: .4rem; margin-top: .75rem; flex-wrap: wrap; }
-    .actions form { margin: 0; }
-    button, .btn { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 6px;
-      padding: .3rem .6rem; font-size: .75rem; cursor: pointer; text-decoration: none; display: inline-block; }
-    button:hover, .btn:hover { background: #353535; }
-    button.danger:hover { background: #4d1f1f; border-color: #6b2c2c; }
-    button:disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }
-    .panel { background: #1b1b1b; border: 1px solid #333; border-radius: 10px; padding: 1rem 1.25rem; max-width: 480px; }
-    .panel label { display: block; font-size: .8rem; color: #aaa; margin: .6rem 0 .25rem; }
-    .panel input, .panel select { width: 100%; box-sizing: border-box; background: #111; color: #eee;
-      border: 1px solid #333; border-radius: 6px; padding: .4rem .5rem; font-size: .85rem; }
-    .panel .btn-row { margin-top: 1rem; }
-    .board { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; }
-    .column { flex: 1 1 220px; min-width: 220px; max-width: 320px; }
-    .column h3 { font-size: .85rem; color: #aaa; font-weight: 600; margin: 0 0 .6rem; }
-    .task { background: #1b1b1b; border: 1px solid #333; border-radius: 8px; padding: .6rem .8rem; margin-bottom: .6rem; }
-    .task .prompt { font-size: .85rem; white-space: pre-wrap; word-break: break-word; max-height: 6rem; overflow: hidden; }
-    .task .meta { font-size: .72rem; color: #888; margin-top: .4rem; word-break: break-all; }
-    .task .actions { margin-top: .5rem; }
-    .session-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; background: #1b1b1b;
-      border: 1px solid #333; border-radius: 8px; padding: .6rem 1rem; margin-bottom: .6rem; max-width: 560px; }
-    .session-row .name { font-weight: 600; flex: 1; word-break: break-all; }
-    .session-row .meta { font-size: .75rem; color: #888; }
-    .session-row form { margin: 0; }
-    .session-row .rename-form { display: flex; gap: .4rem; }
-    .session-row .rename-form input[type=text] { width: 110px; box-sizing: border-box; background: #111;
-      color: #eee; border: 1px solid #333; border-radius: 6px; padding: .3rem .5rem; font-size: .75rem; }
-  </style>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <h1>claude-dev — Repositories</h1>
-
-  {% if not terminal_enabled %}
-    <div class="terminal-banner">
-      Browser terminal is off (no <code>WEB_TOKEN</code> in <code>.env</code>). Use
-      <code>docker exec -it claude-dev sudo -u dev bash</code> instead, or set
-      <code>WEB_TOKEN</code> and restart to enable it here. This also means
-      <strong>this dashboard has no login right now</strong> — setting a token
-      protects this page too, not just the terminal.
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand"><img src="/static/favicon.svg" alt="">claude-dev</div>
+      <nav aria-label="Sections">
+        <a href="#repos">Repos</a>
+        {% if terminal_enabled %}<a href="#terminals">Terminals</a>{% endif %}
+        <a href="#board">Board</a>
+        {% if egress %}<a href="#network">Network</a>{% endif %}
+        <a href="#system">System</a>
+      </nav>
     </div>
-  {% endif %}
+  </header>
 
-  {% if not sessions %}
-    <p class="empty">No repositories configured yet. Run <code>clone-repo owner/repo</code>
-    from a terminal session (or <code>docker exec -it claude-dev clone-repo owner/repo</code>
-    from the host), or clone a git repo into <code>/workspace</code> yourself and run
-    <code>rescan-repos</code>.</p>
-  {% endif %}
-
-  <div class="grid">
-    {% for s in sessions %}
-      <div class="card">
-        <div class="repo">{{ s.repo }}</div>
-        <span class="status {{ s.status }}">{{ 'Server running' if s.status == 'RUNNING' else s.status }}</span>
-        {% if s.needs_approval %}
-          <div class="approval">Needs approval. In a terminal, run
-          <code>approve-repo {{ s.repo }}</code></div>
-        {% endif %}
-        {% if s.has_qr %}
-          <img class="qr" src="/qr/{{ s.repo }}.png" alt="QR code for {{ s.repo }}">
-          <a class="url" href="{{ s.url }}" target="_blank">{{ s.url }}</a>
-        {% else %}
-          <div class="no-url">waiting for session URL...</div>
-        {% endif %}
-        {% if s.worktrees is not none %}
-          <div class="meta-line">{{ s.worktrees }} worktree{{ '' if s.worktrees == 1 else 's' }}
-          · session status is in the Claude app</div>
-        {% endif %}
-        <div class="actions">
-          <form method="post" action="/session/{{ s.repo }}/start">
-            <button type="submit" {{ 'disabled' if s.status in ('RUNNING', 'STARTING') else '' }}>Start</button>
-          </form>
-          <form method="post" action="/session/{{ s.repo }}/restart"
-                onsubmit="return confirm('Restart the {{ s.repo }} server? This affects every session in the repo.');">
-            <button type="submit">Restart</button>
-          </form>
-          <form method="post" action="/session/{{ s.repo }}/stop"
-                onsubmit="return confirm('Stop the {{ s.repo }} server? Every session in the repo stops responding.');">
-            <button type="submit" class="danger"
-                    {{ 'disabled' if s.status in ('STOPPED', 'EXITED', 'FATAL', 'BACKOFF') else '' }}>Stop</button>
-          </form>
-          <form method="post" action="/session/{{ s.repo }}/remove"
-                onsubmit="return confirm('Remove {{ s.repo }} from this list? Stops its server, and every session in it, and hides it here -- the ./workspace/{{ s.repo }} folder is left untouched. Edit workspace/.devtools/removed-repos.txt to bring it back.');">
-            <button type="submit" class="danger">Remove</button>
-          </form>
-        </div>
+  <main class="wrap" id="live">
+    {% if not terminal_enabled %}
+      <div class="banner">
+        <strong>This dashboard has no login.</strong> Set <code>WEB_TOKEN</code> in
+        <code>.env</code> and restart to protect it and enable the browser terminal.
+        Until then, use <code>docker exec -it claude-dev sudo -u dev bash</code>.
       </div>
-    {% endfor %}
-  </div>
-
-  {% if terminal_enabled %}
-    <h2>Terminal sessions</h2>
-    {% if not terminal_sessions %}
-      <p class="empty">No terminal sessions running yet.</p>
     {% endif %}
-    {% for t in terminal_sessions %}
-      <div class="session-row">
-        <span class="name">{{ t.name }}</span>
-        <span class="meta">{{ t.windows }} window{{ '' if t.windows == '1' else 's' }}{{ ' · attached' if t.attached else '' }}</span>
-        <form method="post" action="/terminal/{{ t.name }}/rename" class="rename-form">
-          <input type="text" name="new_name" placeholder="rename…" pattern="[A-Za-z0-9_-]*"
-                 title="letters, digits, '-', '_' only" aria-label="Rename {{ t.name }}">
-          <button type="submit" class="btn">Rename</button>
-        </form>
-        <a class="btn open-terminal" data-session="{{ t.name }}" href="#" target="_blank">Open</a>
-        <form method="post" action="/terminal/{{ t.name }}/close"
-              onsubmit="return confirm('End terminal session {{ t.name }}? Anything running in it will be killed.');">
-          <button type="submit" class="danger">Close</button>
-        </form>
+
+    <section id="repos">
+      <div class="section-head">
+        <h2>Repositories</h2>
+        {% if sessions %}
+          <span class="muted">{{ sessions|selectattr('status', 'equalto', 'RUNNING')|list|length }}
+          of {{ sessions|length }} running</span>
+        {% endif %}
       </div>
-    {% endfor %}
-    <script>
-      document.querySelectorAll('.open-terminal').forEach(function (el) {
-        el.href = 'http://' + window.location.hostname + ':7681/?arg=' +
-          encodeURIComponent(el.dataset.session);
-      });
-    </script>
-
-    <div class="panel">
-      <form method="post" action="/terminal/new">
-        <label for="session-name">Session name (optional)</label>
-        <input type="text" id="session-name" name="name" placeholder="auto-generated if left blank"
-               pattern="[A-Za-z0-9_-]*">
-        <label for="folder">Folder (relative to /workspace, optional)</label>
-        <input type="text" id="folder" name="folder" list="repo-list" placeholder="/workspace">
-        <datalist id="repo-list">
-          {% for r in repo_names %}
-            <option value="{{ r }}">
-          {% endfor %}
-        </datalist>
-        <div class="btn-row">
-          <button type="submit">New terminal session</button>
-        </div>
-      </form>
-    </div>
-  {% endif %}
-
-  <h2>Environment</h2>
-  <details>
-    <summary class="empty" style="cursor:pointer">What this container can do (also given to Claude at the start of every session)</summary>
-    <pre style="background:#1b1b1b; border:1px solid #333; border-radius:8px; padding:.8rem 1rem; max-width:760px; white-space:pre-wrap; font-size:.8rem">{{ environment }}</pre>
-  </details>
-
-  <h2>Agent board</h2>
-  <p class="empty" style="max-width:640px">
-    Queue work for a repo; the worker runs each task as a headless Claude Code
-    session in its own git worktree (branch <code>board/&lt;id&gt;</code>, one running
-    task per repo) and notifies you when it finishes. Nothing is pushed
-    automatically &mdash; review the branch yourself.
-  </p>
-  {% if board.paused %}
-    <div class="terminal-banner"><strong>Board paused.</strong> Queued tasks won't start until resumed.</div>
-  {% endif %}
-  <div class="panel" style="max-width:560px; margin-bottom:1.25rem">
-    <form method="post" action="/board/add">
-      <label for="board-repo">Repo</label>
-      <select id="board-repo" name="repo" required>
-        {% for r in repo_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
-      </select>
-      <label for="board-prompt">Task</label>
-      <textarea id="board-prompt" name="prompt" rows="4" maxlength="4000" required
-                style="width:100%; box-sizing:border-box; background:#111; color:#eee; border:1px solid #333; border-radius:6px; padding:.4rem .5rem; font-size:.85rem; font-family:inherit"
-                placeholder="What should Claude do in this repo?"></textarea>
-      <div class="btn-row">
-        <button type="submit" {{ 'disabled' if not repo_names else '' }}>Add task</button>
-      </div>
-    </form>
-    <form method="post" action="/board/pause" style="margin-top:.6rem">
-      <button type="submit">{{ 'Resume board' if board.paused else 'Pause board' }}</button>
-    </form>
-  </div>
-  <div class="board">
-    {% for key, title in [('todo', 'To do'), ('running', 'Running'), ('done', 'Done'), ('failed', 'Failed / cancelled')] %}
-      <div class="column">
-        <h3>{{ title }} ({{ board.columns[key]|length }})</h3>
-        {% for t in board.columns[key] %}
-          <div class="task">
-            <div class="repo">{{ t.repo }}{% if key == 'failed' %} <span class="meta">&middot; {{ t.status }}</span>{% endif %}</div>
-            <div class="prompt">{{ t.prompt }}</div>
-            {% if t.branch %}<div class="meta">branch {{ t.branch }}<br>{{ t.worktree }}</div>{% endif %}
-            {% if t.cancel_requested %}<div class="meta">cancelling&hellip;</div>{% endif %}
-            <div class="actions">
-              {% if key != 'todo' %}<a class="btn" href="/board/{{ t.id }}/log" target="_blank">Log</a>{% endif %}
-              {% if key in ('todo', 'running') %}
-                <form method="post" action="/board/{{ t.id }}/cancel"><button type="submit" class="danger">Cancel</button></form>
+      {% if not sessions %}
+        <p class="empty">No repositories configured yet. Run <code>clone-repo owner/repo</code>
+        from a terminal session (or <code>docker exec -it claude-dev clone-repo owner/repo</code>
+        from the host), or clone a git repo into <code>/workspace</code> yourself and run
+        <code>rescan-repos</code>.</p>
+      {% endif %}
+      <div class="grid">
+        {% for s in sessions %}
+          {% set stopped = s.status in ('STOPPED', 'EXITED', 'FATAL', 'BACKOFF') %}
+          <article class="card">
+            <div class="card-head">
+              <div class="title">{{ s.repo }}</div>
+              {% if s.needs_approval %}
+                <span class="pill APPROVAL">Needs approval</span>
               {% else %}
-                {% if key == 'failed' %}
-                  <form method="post" action="/board/{{ t.id }}/retry"><button type="submit">Retry</button></form>
-                {% endif %}
-                <form method="post" action="/board/{{ t.id }}/delete"><button type="submit" class="danger">Delete</button></form>
+                <span class="pill {{ s.status }}">{{ s.status|capitalize }}</span>
               {% endif %}
             </div>
-          </div>
+            {% if s.worktrees is not none %}
+              <div class="muted">{{ s.worktrees }} worktree{{ '' if s.worktrees == 1 else 's' }}</div>
+            {% endif %}
+            {% if s.needs_approval %}
+              <div class="muted">In a terminal, run <code>approve-repo {{ s.repo }}</code></div>
+            {% elif stopped %}
+              <div class="muted">Server is not running.</div>
+            {% elif s.url %}
+              <a class="btn primary" href="{{ s.url }}" target="_blank" rel="noopener">Open in Claude</a>
+              <details data-key="qr-{{ s.repo }}">
+                <summary>Show QR code</summary>
+                <img class="qr" src="/qr/{{ s.repo }}.png" alt="QR code for {{ s.repo }}">
+              </details>
+            {% else %}
+              <div class="muted">Waiting for session URL&hellip;</div>
+            {% endif %}
+            <div class="actions">
+              {% if stopped %}
+                <form method="post" action="/session/{{ s.repo }}/start">
+                  <button type="submit" class="primary">Start</button>
+                </form>
+              {% else %}
+                <form method="post" action="/session/{{ s.repo }}/restart"
+                      data-confirm="Restart the {{ s.repo }} server? This affects every session in the repo.">
+                  <button type="submit">Restart</button>
+                </form>
+                <form method="post" action="/session/{{ s.repo }}/stop"
+                      data-confirm="Stop the {{ s.repo }} server? Every session in the repo stops responding.">
+                  <button type="submit">Stop</button>
+                </form>
+              {% endif %}
+              <form method="post" action="/session/{{ s.repo }}/remove" class="push"
+                    data-confirm="Remove {{ s.repo }} from this list? Stops its server, and every session in it, and hides it here. The ./workspace/{{ s.repo }} folder is left untouched. Edit workspace/.devtools/removed-repos.txt to bring it back.">
+                <button type="submit" class="quiet danger">Remove</button>
+              </form>
+            </div>
+          </article>
         {% endfor %}
       </div>
-    {% endfor %}
-  </div>
+    </section>
 
-  {% if egress %}
-    <h2>Network allowlist</h2>
-    {% if egress == 'enforced' %}
-      <p class="empty">Sessions can only reach the hosts below (ports 80/443, via the filtering proxy).</p>
-    {% else %}
-      <div class="terminal-banner">
-        <strong>Not enforced.</strong> The proxy is running but the firewall rules
-        couldn't be applied (is <code>NET_ADMIN</code> granted?), so tools that
-        ignore the proxy settings can still reach anything.
-      </div>
-    {% endif %}
-    {% for h in egress_denied %}
-      <div class="session-row">
-        <span class="name">{{ h }}</span>
-        <span class="meta">blocked recently</span>
-        <form method="post" action="/egress/add">
-          <input type="hidden" name="host" value="{{ h }}">
-          <button type="submit">Allow</button>
-        </form>
-      </div>
-    {% endfor %}
-    {% for h in egress_allowlist %}
-      <div class="session-row">
-        <span class="name">{{ h }}</span>
-        <form method="post" action="/egress/remove">
-          <input type="hidden" name="host" value="{{ h }}">
-          <button type="submit" class="danger">Remove</button>
-        </form>
-      </div>
-    {% endfor %}
-    <div class="panel">
-      <form method="post" action="/egress/add">
-        <label for="egress-host">Allow a host (e.g. example.com or *.example.com)</label>
-        <input type="text" id="egress-host" name="host" required
-               pattern="(\*\.)?[A-Za-z0-9][A-Za-z0-9.\-]*" placeholder="example.com">
-        <div class="btn-row"><button type="submit">Allow</button></div>
-      </form>
-    </div>
-  {% endif %}
-
-  <h2>Software</h2>
-  <div class="session-row">
-    <span class="name">{% if version %}<code>{{ version }}</code>{% else %}unknown version{% endif %}</span>
-    <span class="meta">self-updating from origin</span>
-    <form method="post" action="/update/check">
-      <button type="submit">Check for updates</button>
-    </form>
-    <form method="post" action="/update/apply"
-          onsubmit="return confirm('Update to the latest version and restart the container? Every Remote Control server and terminal session in it stops and comes back up.');">
-      <button type="submit" class="danger">Update &amp; restart</button>
-    </form>
-  </div>
-  {% if agent_config %}
-    <div class="session-row">
-      <span class="name">Agent config
-        {% if agent_config.version %}<code>{{ agent_config.version }}</code>{% endif %}</span>
-      <span class="meta">
-        {% if agent_config.total %}
-          {{ agent_config.counts.skills }} skills · {{ agent_config.counts.rules }} rules ·
-          {{ agent_config.counts.agents }} agents · {{ agent_config.counts.commands }} commands
+    {% if terminal_enabled %}
+      <section id="terminals">
+        <div class="section-head">
+          <h2>Terminal sessions</h2>
+          {% if terminal_server %}
+            <div class="actions">
+              <span class="pill {{ terminal_server }}">ttyd {{ terminal_server|lower }}</span>
+              <form method="post" action="/session/terminal/restart"
+                    data-confirm="Restart the browser terminal? Open tabs disconnect; tmux sessions keep running.">
+                <button type="submit" class="quiet">Restart</button>
+              </form>
+              {% if terminal_server not in ('RUNNING', 'STARTING') %}
+                <form method="post" action="/session/terminal/start">
+                  <button type="submit">Start</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+        {% if terminal_sessions %}
+          <div class="list">
+            {% for t in terminal_sessions %}
+              <div class="row">
+                <div class="grow">
+                  <div class="title">{{ t.name }}</div>
+                  <div class="muted">{{ t.windows }} window{{ '' if t.windows == '1' else 's' }}{{ ' · attached' if t.attached else '' }}</div>
+                  <details data-key="rename-{{ t.name }}">
+                    <summary>Rename</summary>
+                    <form method="post" action="/terminal/{{ t.name }}/rename" class="rename">
+                      <input type="text" name="new_name" placeholder="new name" required
+                             pattern="[A-Za-z0-9_\-]*" title="letters, digits, '-', '_' only"
+                             aria-label="New name for {{ t.name }}">
+                      <button type="submit">Save</button>
+                    </form>
+                  </details>
+                </div>
+                <a class="btn primary open-terminal" data-session="{{ t.name }}" href="#"
+                   target="_blank">Open</a>
+                <form method="post" action="/terminal/{{ t.name }}/close"
+                      data-confirm="End terminal session {{ t.name }}? Anything running in it will be killed.">
+                  <button type="submit" class="quiet danger">Close</button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
         {% else %}
-          empty — put a repo or files in <code>./agent-config</code>
+          <p class="empty">No terminal sessions running.</p>
         {% endif %}
-      </span>
-      <form method="post" action="/agent-config/sync">
-        <button type="submit">Sync agent config</button>
-      </form>
-    </div>
-  {% endif %}
+        <details class="box" data-key="new-terminal">
+          <summary>New terminal session</summary>
+          <form method="post" action="/terminal/new" class="fields">
+            <div>
+              <label for="session-name">Name (optional)</label>
+              <input type="text" id="session-name" name="name" placeholder="auto-generated"
+                     pattern="[A-Za-z0-9_\-]*">
+            </div>
+            <div>
+              <label for="folder">Folder in /workspace (optional)</label>
+              <input type="text" id="folder" name="folder" list="repo-list" placeholder="/workspace">
+              <datalist id="repo-list">
+                {% for r in repo_names %}<option value="{{ r }}">{% endfor %}
+              </datalist>
+            </div>
+            <button type="submit" class="primary end">Create session</button>
+          </form>
+        </details>
+      </section>
+    {% endif %}
 
-  <p style="color:#666; font-size:.8rem; margin-top:2rem;">Auto-refreshes every 15s.</p>
+    <section id="board">
+      <div class="section-head">
+        <h2>Agent board</h2>
+        <form method="post" action="/board/pause">
+          <button type="submit">{{ 'Resume board' if board.paused else 'Pause board' }}</button>
+        </form>
+      </div>
+      <p class="muted">Each task runs headless in its own git worktree (branch
+      <code>board/&lt;id&gt;</code>, one per repo at a time) and notifies you when done.
+      Nothing is pushed automatically.</p>
+      {% if board.paused %}
+        <div class="banner"><strong>Board paused.</strong> Queued tasks won't start until resumed.</div>
+      {% endif %}
+      <details class="box" data-key="new-task">
+        <summary>New task</summary>
+        <form method="post" action="/board/add" class="fields">
+          <div class="full">
+            <label for="board-repo">Repo</label>
+            <select id="board-repo" name="repo" required>
+              {% for r in repo_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="full">
+            <label for="board-prompt">Task</label>
+            <textarea id="board-prompt" name="prompt" rows="4" maxlength="4000" required
+                      placeholder="What should Claude do in this repo?"></textarea>
+          </div>
+          <button type="submit" class="primary end" {{ 'disabled' if not repo_names else '' }}>Add task</button>
+        </form>
+      </details>
+      {% set columns = [('todo', 'To do'), ('running', 'Running'), ('done', 'Done'), ('failed', 'Failed / cancelled')] %}
+      {% if board.columns.values()|map('length')|sum == 0 %}
+        <p class="empty">No tasks yet.</p>
+      {% else %}
+        <div class="board">
+          {% for key, title in columns %}
+            <div class="column{{ '' if board.columns[key] else ' is-empty' }}">
+              <h3><span>{{ title }}</span><span>{{ board.columns[key]|length }}</span></h3>
+              {% for t in board.columns[key] %}
+                <div class="task">
+                  <div class="title">{{ t.repo }}{% if key == 'failed' %} <span class="muted">&middot; {{ t.status }}</span>{% endif %}</div>
+                  <div class="prompt">{{ t.prompt }}</div>
+                  {% if t.branch %}<div class="meta">branch {{ t.branch }}<br>{{ t.worktree }}</div>{% endif %}
+                  {% if t.cancel_requested %}<div class="meta">cancelling&hellip;</div>{% endif %}
+                  <div class="actions">
+                    {% if key != 'todo' %}<a class="btn" href="/board/{{ t.id }}/log" target="_blank">Log</a>{% endif %}
+                    {% if key in ('todo', 'running') %}
+                      <form method="post" action="/board/{{ t.id }}/cancel" class="push"
+                            data-confirm="Cancel this task?">
+                        <button type="submit" class="quiet danger">Cancel</button>
+                      </form>
+                    {% else %}
+                      {% if key == 'failed' %}
+                        <form method="post" action="/board/{{ t.id }}/retry"><button type="submit">Retry</button></form>
+                      {% endif %}
+                      <form method="post" action="/board/{{ t.id }}/delete" class="push"
+                            data-confirm="Delete this task from the board?">
+                        <button type="submit" class="quiet danger">Delete</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </div>
+              {% else %}
+                <div class="none">Nothing here</div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+
+    {% if egress %}
+      <section id="network">
+        <div class="section-head"><h2>Network allowlist</h2></div>
+        {% if egress == 'enforced' %}
+          <p class="muted">Sessions can only reach allowed hosts (ports 80/443, via the filtering proxy).</p>
+        {% else %}
+          <div class="banner">
+            <strong>Not enforced.</strong> The proxy is running but the firewall rules
+            couldn't be applied (is <code>NET_ADMIN</code> granted?), so tools that
+            ignore the proxy settings can still reach anything.
+          </div>
+        {% endif %}
+        {% if egress_denied %}
+          <h3>Blocked recently</h3>
+          <div class="list">
+            {% for h in egress_denied %}
+              <div class="row">
+                <code class="grow">{{ h }}</code>
+                <form method="post" action="/egress/add">
+                  <input type="hidden" name="host" value="{{ h }}">
+                  <button type="submit">Allow</button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        <details class="box" data-key="allowlist">
+          <summary>Allowed hosts ({{ egress_allowlist|length }})</summary>
+          <div class="list">
+            {% for h in egress_allowlist %}
+              <div class="row">
+                <code class="grow">{{ h }}</code>
+                <form method="post" action="/egress/remove" data-confirm="Stop allowing {{ h }}?">
+                  <input type="hidden" name="host" value="{{ h }}">
+                  <button type="submit" class="quiet danger">Remove</button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
+          <form method="post" action="/egress/add" class="fields">
+            <div>
+              <label for="egress-host">Allow a host (example.com or *.example.com)</label>
+              <input type="text" id="egress-host" name="host" required
+                     pattern="(\*\.)?[A-Za-z0-9][A-Za-z0-9.\-]*" placeholder="example.com">
+            </div>
+            <button type="submit" class="end">Allow</button>
+          </form>
+        </details>
+      </section>
+    {% endif %}
+
+    <section id="system">
+      <div class="section-head"><h2>System</h2></div>
+      <div class="list">
+        <div class="row">
+          <div class="grow">
+            <div>{% if version %}<code>{{ version }}</code>{% else %}unknown version{% endif %}</div>
+            <div class="muted">self-updating from origin</div>
+          </div>
+          <form method="post" action="/update/check">
+            <button type="submit">Check for updates</button>
+          </form>
+          <form method="post" action="/update/apply"
+                data-confirm="Update to the latest version and restart the container? Every Remote Control server and terminal session in it stops and comes back up.">
+            <button type="submit" class="quiet danger">Update &amp; restart</button>
+          </form>
+        </div>
+        {% if agent_config %}
+          <div class="row">
+            <div class="grow">
+              <div>Agent config
+                {% if agent_config.version %}<code>{{ agent_config.version }}</code>{% endif %}</div>
+              <div class="muted">
+                {% if agent_config.total %}
+                  {{ agent_config.counts.skills }} skills · {{ agent_config.counts.rules }} rules ·
+                  {{ agent_config.counts.agents }} agents · {{ agent_config.counts.commands }} commands
+                {% else %}
+                  empty — put a repo or files in <code>./agent-config</code>
+                {% endif %}
+              </div>
+            </div>
+            <form method="post" action="/agent-config/sync">
+              <button type="submit">Sync agent config</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+      <details class="box" data-key="environment">
+        <summary>What this container can do (also given to Claude at the start of every session)</summary>
+        <pre>{{ environment }}</pre>
+      </details>
+    </section>
+
+    <footer>Refreshes every 15s, paused while you're filling in a form.</footer>
+  </main>
+
   <script>
-    // Refresh every 15s, but never while someone is typing in a form.
-    setInterval(function () {
-      var active = document.activeElement;
-      var typing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
-      var drafted = Array.prototype.some.call(
-        document.querySelectorAll('textarea, input[type=text]'), function (el) { return el.value; });
-      if (!typing && !drafted) { window.location.reload(); }
-    }, 15000);
+    (function () {
+      var live = document.getElementById('live');
+
+      function wireTerminalLinks() {
+        live.querySelectorAll('.open-terminal').forEach(function (el) {
+          el.href = 'http://' + window.location.hostname + ':7681/?arg=' +
+            encodeURIComponent(el.dataset.session);
+        });
+      }
+
+      // Delegated, so it survives the refresh swapping the content out.
+      document.addEventListener('submit', function (event) {
+        var message = event.target.dataset.confirm;
+        if (message && !window.confirm(message)) { event.preventDefault(); }
+      });
+
+      function busy() {
+        var active = document.activeElement;
+        if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) { return true; }
+        return Array.prototype.some.call(
+          live.querySelectorAll('textarea, input[type=text]'), function (el) { return el.value; });
+      }
+
+      // Swap in fresh content without a reload, keeping scroll position and
+      // whichever disclosures are open.
+      function refresh() {
+        if (document.hidden || busy()) { return; }
+        fetch('/', { cache: 'no-store' }).then(function (r) {
+          if (!r.ok) { throw new Error(r.status); }
+          return r.text();
+        }).then(function (html) {
+          if (busy()) { return; }
+          var next = new DOMParser().parseFromString(html, 'text/html').getElementById('live');
+          if (!next) { return; }
+          live.querySelectorAll('details[data-key]').forEach(function (old) {
+            var match = next.querySelector('details[data-key="' + CSS.escape(old.dataset.key) + '"]');
+            if (match) { match.open = old.open; }
+          });
+          live.replaceChildren.apply(live, Array.prototype.slice.call(next.childNodes));
+          wireTerminalLinks();
+        }).catch(function () { /* container restarting; try again next tick */ });
+      }
+
+      wireTerminalLinks();
+      setInterval(refresh, 15000);
+    })();
   </script>
 </body>
 </html>

@@ -409,11 +409,17 @@ def resolve_session_folder(raw: str) -> str:
 @app.route("/")
 def index():
     sessions = []
+    terminal_server = None
     for proc in get_supervisor_processes():
         name = proc.get("name", "")
         if not name.startswith("claude-"):
             continue
         repo = name[len("claude-"):]
+        # claude-terminal is ttyd itself, not a repo server
+        # ('terminal' is reserved in gen-supervisor-repos.sh).
+        if repo == "terminal":
+            terminal_server = proc.get("statename", "UNKNOWN")
+            continue
         url = find_session_url(repo)
         sessions.append(
             {
@@ -430,6 +436,7 @@ def index():
     return render_template(
         "index.html",
         sessions=sessions,
+        terminal_server=terminal_server,
         terminal_enabled=terminal_enabled,
         terminal_sessions=list_tmux_sessions() if terminal_enabled else [],
         repo_names=list_workspace_repos(),

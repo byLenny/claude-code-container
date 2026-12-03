@@ -141,10 +141,14 @@ otherwise just come back on the next `rescan-repos` or container restart
 
 ## Web dashboard
 
+![Dashboard on desktop, with example data](docs/dashboard-desktop.png)
+
+<img src="docs/dashboard-phone.png" alt="Dashboard on a phone, with example data" width="300">
+
 Open `http://<host>:8811` (bound to `127.0.0.1` in the compose file on
 purpose — put it behind Caddy/Tailscale rather than exposing it directly).
-It lists every repo's server status and a QR code for pairing the Claude
-mobile app. The URL is also shown as a link for connecting from a desktop
+It lists every repo's server status, with a QR code (under **Show QR code**)
+for pairing the Claude mobile app. The **Open in Claude** button is the same URL, for connecting from a desktop
 browser or the Claude desktop app — both share the same session list since
 it's tied to your account, not the device.
 

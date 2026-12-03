@@ -2,23 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>claude-dev update</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <style>
-    body { font-family: -apple-system, system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 2rem; }
-    h1 { font-weight: 600; }
-    pre { background: #1b1b1b; border: 1px solid #333; border-radius: 8px; padding: .75rem 1rem;
-      max-width: 720px; white-space: pre-wrap; word-break: break-word; font-size: .8rem; }
-    .note { color: #888; font-size: .85rem; max-width: 720px; }
-    .ok { color: #7ee2a0; }
-    .bad { color: #f08e8e; }
-    form { display: inline-block; margin: 0 .4rem 0 0; }
-    button, .btn { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 6px;
-      padding: .4rem .8rem; font-size: .85rem; cursor: pointer; text-decoration: none; display: inline-block; }
-    button:hover, .btn:hover { background: #353535; }
-  </style>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  <main class="wrap">
   <h1>claude-dev — {{ 'Agent config' if mode == 'sync' else 'Update' }}</h1>
 
   {% if failed %}
@@ -38,7 +28,7 @@
   <pre>{{ output or '(no output)' }}</pre>
 
   {% if version %}
-    <p class="note">Running: <code>{{ version }}</code></p>
+    <p class="muted">Running: <code>{{ version }}</code></p>
   {% endif %}
 
   {% if mode == 'apply' and not failed %}
@@ -62,15 +52,16 @@
       setTimeout(poll, 2000);
     </script>
   {% else %}
-    <p>
+    <div class="actions">
       {% if available %}
         <form method="post" action="/update/apply"
               onsubmit="return confirm('Update and restart the container? Every Remote Control server and terminal session in it stops and comes back up.');">
-          <button type="submit">Update &amp; restart</button>
+          <button type="submit" class="primary">Update &amp; restart</button>
         </form>
       {% endif %}
       <a class="btn" href="/">Back to dashboard</a>
-    </p>
+    </div>
   {% endif %}
+  </main>
 </body>
 </html>
