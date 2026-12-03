@@ -1,0 +1,31 @@
+# Optional feature: restricts which hosts Claude sessions can reach on the
+# network to an allowlist you edit from the dashboard. A localhost proxy
+# enforces the host list; iptables (needs NET_ADMIN) stops the 'dev' user
+# from bypassing the proxy. Off unless you include this file.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.egress-filter.yml up -d --build
+# Combine with the docker-access file by adding another -f. To turn it off,
+# go back to docker-compose.yml alone and recreate the container.
+#
+# Notes:
+#   - The starter allowlist (workspace/.devtools/egress-allowlist.txt,
+#     created on first start) covers Claude, GitHub, npm/PyPI, Debian apt
+#     and Java toolchains. Blocked hosts show up in the dashboard with an
+#     "Allow" button.
+#   - Only ports 80 and 443 are allowed, and only through the proxy.
+#   - Not a sandbox: root processes, and anything reachable through an
+#     allowlisted host, aren't constrained. It limits blast radius.
+
+services:
+  claude-dev:
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - EGRESS_FILTER=1
+      - HTTP_PROXY=http://127.0.0.1:3128
+      - HTTPS_PROXY=http://127.0.0.1:3128
+      - http_proxy=http://127.0.0.1:3128
+      - https_proxy=http://127.0.0.1:3128
+      - NO_PROXY=127.0.0.1,localhost,::1
+      - no_proxy=127.0.0.1,localhost,::1

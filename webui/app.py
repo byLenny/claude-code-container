@@ -67,6 +67,13 @@ LOG_DIR = Path("/var/log/claude-sessions")
 WORKSPACE = Path("/workspace")
 SCRIPTS_DIR = Path("/opt/scripts")
 REMOVED_REPOS_FILE = WORKSPACE / ".devtools" / "removed-repos.txt"
+# Optional egress filter (scripts/setup-egress.sh): status file written at
+# container start, the allowlist the proxy re-reads on change, and the
+# proxy's log, where blocked requests show up as "DENY host:port".
+EGRESS_STATUS_FILE = Path("/run/egress-status")
+EGRESS_ALLOWLIST_FILE = WORKSPACE / ".devtools" / "egress-allowlist.txt"
+EGRESS_LOG_FILE = LOG_DIR / "egress.log"
+EGRESS_ENTRY_RE = re.compile(r"^(\*\.)?[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 
 # claude remote-control prints a claude.ai/code session link on startup
 URL_RE = re.compile(r"https://claude\.ai/code/\S+")
@@ -181,6 +188,60 @@ def count_worktrees(repo: str) -> int | None:
     return max(total - 1, 0)
 
 
+def egress_status() -> str | None:
+    """'enforced', 'proxy-only', or None when the filter is off."""
+    try:
+        return EGRESS_STATUS_FILE.read_text().strip() or None
+    except OSError:
+        return None
+
+
+def read_egress_allowlist() -> list[str]:
+    try:
+        lines = EGRESS_ALLOWLIST_FILE.read_text(errors="ignore").splitlines()
+    except OSError:
+        return []
+    entries = (line.split("#", 1)[0].strip().lower() for line in lines)
+    return [entry for entry in entries if entry]
+
+
+def recent_egress_denials(limit: int = 10) -> list[str]:
+    """Distinct hosts most recently blocked by the proxy that aren't
+    allowlisted now, newest first."""
+    try:
+        lines = EGRESS_LOG_FILE.read_text(errors="ignore").splitlines()[-500:]
+    except OSError:
+        return []
+    allowed = set(read_egress_allowlist())
+    seen: list[str] = []
+    for line in reversed(lines):
+        if not line.startswith("DENY "):
+            continue
+        host = line[5:].rsplit(":", 1)[0].strip().lower()
+        if host and host not in allowed and host not in seen:
+            seen.append(host)
+        if len(seen) >= limit:
+            break
+    return seen
+
+
+def egress_edit(entry: str, add: bool) -> None:
+    entry = entry.strip().lower()
+    if not EGRESS_ENTRY_RE.match(entry):
+        return
+    try:
+        lines = EGRESS_ALLOWLIST_FILE.read_text(errors="ignore").splitlines()
+    except OSError:
+        lines = []
+    if add:
+        if entry not in read_egress_allowlist():
+            lines.append(entry)
+    else:
+        lines = [ln for ln in lines if ln.split("#", 1)[0].strip().lower() != entry]
+    EGRESS_ALLOWLIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+    EGRESS_ALLOWLIST_FILE.write_text("".join(f"{ln}\n" for ln in lines))
+
+
 def list_workspace_repos() -> list[str]:
     if not WORKSPACE.is_dir():
         return []
@@ -257,6 +318,9 @@ def index():
         terminal_enabled=terminal_enabled,
         terminal_sessions=list_tmux_sessions() if terminal_enabled else [],
         repo_names=list_workspace_repos(),
+        egress=egress_status(),
+        egress_allowlist=read_egress_allowlist(),
+        egress_denied=recent_egress_denials(),
     )
 
 
@@ -318,6 +382,13 @@ def rename_terminal(name: str):
 def close_terminal(name: str):
     if SESSION_NAME_RE.match(name):
         subprocess.run(["tmux", "kill-session", "-t", name], check=False)
+    return redirect(url_for("index"))
+
+
+@app.route("/egress/<action>", methods=["POST"])
+def egress_change(action: str):
+    if egress_status() and action in ("add", "remove"):
+        egress_edit(request.form.get("host", ""), add=action == "add")
     return redirect(url_for("index"))
 
 

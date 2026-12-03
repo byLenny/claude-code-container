@@ -218,6 +218,33 @@ Verify with:
 docker exec -it claude-dev sudo -u dev notify --test
 ```
 
+## Optional: network allowlist
+
+Limit which hosts Claude sessions can reach. Off by default; enable it by
+adding the override file:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.egress-filter.yml up -d --build
+```
+
+Two layers work together: a localhost proxy (`scripts/egress-proxy.py`)
+that only forwards to hosts in `workspace/.devtools/egress-allowlist.txt`
+(ports 80/443 only), and `iptables` rules (hence the `NET_ADMIN` capability
+in the override) that let the `dev` user talk only to localhost, so tools
+that ignore `HTTP(S)_PROXY` fail instead of bypassing the list. Hosts
+resolving to loopback or link-local addresses are refused even if
+allowlisted.
+
+A starter list covering Claude, GitHub, npm/PyPI, Debian apt and the Java
+toolchains is written on first start. The dashboard's **Network allowlist**
+section shows recently blocked hosts with an **Allow** button, plus add and
+remove; changes apply immediately. If the firewall rules can't be applied
+the dashboard says "Not enforced" (proxy-only).
+
+It limits blast radius; it isn't a sandbox. Root processes (the start-up
+`apt` step) aren't filtered, and anything reachable through an allowlisted
+host (for example a GitHub repo) is still reachable.
+
 ## First-start defaults
 
 `bootstrap.sh` runs at every start. It sets the git identity from

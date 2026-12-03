@@ -15,7 +15,7 @@ ARG TTYD_VERSION=1.7.7
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git tmux curl wget ca-certificates sudo gnupg \
         python3 python3-pip python3-venv \
-        ripgrep jq unzip zip less shellcheck \
+        ripgrep jq unzip zip less shellcheck iptables \
         supervisor \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
@@ -73,7 +73,11 @@ RUN set -eux; \
     chmod +x /usr/local/bin/ttyd
 
 # --- Non-root user with scoped sudo for package management --------------
-RUN useradd -m -s /bin/bash dev \
+# 'egress' runs the optional egress-filter proxy (scripts/egress-proxy.py);
+# a separate uid so the iptables rule that confines 'dev' doesn't also
+# confine the proxy itself.
+RUN useradd -r -s /usr/sbin/nologin egress \
+    && useradd -m -s /bin/bash dev \
     && echo "dev ALL=(ALL) NOPASSWD: /usr/bin/apt-get, /usr/bin/apt" > /etc/sudoers.d/dev-apt \
     && chmod 0440 /etc/sudoers.d/dev-apt
 
@@ -107,7 +111,8 @@ RUN echo "Defaults always_set_home" > /etc/sudoers.d/always-set-home \
 # The version is pinned and updates are blocked, so a release that changes
 # CLI flags can't break the unattended servers. To upgrade, bump
 # CLAUDE_CODE_VERSION, check the flags in gen-supervisor-repos.sh, and
-# rebuild. env_keep carries DISABLE_UPDATES and CLAUDE_CONFIG_DIR through
+# rebuild. env_keep carries DISABLE_UPDATES, CLAUDE_CONFIG_DIR and (when
+# the optional egress filter sets them) the proxy variables through
 # `sudo -u dev`, which would otherwise drop them.
 #
 # CLAUDE_CONFIG_DIR moves .claude.json (account details and per-repo trust)
@@ -126,7 +131,7 @@ RUN mkdir -p "${NPM_CONFIG_PREFIX}" \
     && su -s /bin/bash -c "npm config set prefix ${NPM_CONFIG_PREFIX}" dev \
     && su -s /bin/bash -c "npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" dev \
     && ln -sf "${NPM_CONFIG_PREFIX}/bin/claude" /usr/local/bin/claude \
-    && echo 'Defaults env_keep += "DISABLE_UPDATES CLAUDE_CONFIG_DIR"' > /etc/sudoers.d/keep-claude-env \
+    && echo 'Defaults env_keep += "DISABLE_UPDATES CLAUDE_CONFIG_DIR HTTP_PROXY HTTPS_PROXY http_proxy https_proxy NO_PROXY no_proxy"' > /etc/sudoers.d/keep-claude-env \
     && chmod 0440 /etc/sudoers.d/keep-claude-env
 ENV DISABLE_UPDATES=1
 ENV CLAUDE_CONFIG_DIR=/home/dev/.claude

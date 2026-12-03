@@ -27,7 +27,10 @@ echo "==> [1/6] Re-applying approved packages from $PACKAGES_FILE"
 # reviewed via install-packages.sh, so re-provisioning them on every boot
 # (needed because plain container recreation loses anything installed ad hoc)
 # does not need another confirmation prompt.
-bash /opt/scripts/install-packages.sh --yes || \
+# Proxy variables (set by the optional egress filter) are unset here: the
+# proxy isn't running yet, and this root-side step is deliberately direct.
+env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+    bash /opt/scripts/install-packages.sh --yes || \
     echo "!! Some packages in packages.txt failed to install — check the list for typos."
 rm -rf /var/lib/apt/lists/*
 
@@ -112,5 +115,8 @@ bash /opt/scripts/gen-supervisor-terminal.sh
 
 echo "==> [6/6] Generating one Remote Control server per repo in $WORKSPACE"
 bash /opt/scripts/gen-supervisor-repos.sh
+
+echo "==> Egress filter (optional)"
+bash /opt/scripts/setup-egress.sh
 
 exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf

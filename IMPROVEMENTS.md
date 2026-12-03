@@ -8,7 +8,7 @@ On first container start, run a `bootstrap.sh` that sets up default settings, a 
 ## Per-repo auth/config isolation (from ClaudeBox)
 ClaudeBox gives each project its own image, auth state, shell history, and config, instead of one shared container identity. Our current design mounts multiple repos into one container with a single shared OAuth session — simpler, but all repos share session/auth state. Consider namespacing config per repo (e.g. `/data/<repo>/.claude/` instead of one global `~/.claude`) to prevent state bleed between repos, without going as far as separate images per project.
 
-## Network allowlist per session (from ClaudeBox)
+## Network allowlist per session (from ClaudeBox) — DONE (see README; per-container, not per-session)
 ClaudeBox has a `firewall allowlist` command to view/edit which domains a container can reach. Worth adding given the dashboard has optional Docker socket access — a visible, editable egress allowlist per session would limit blast radius if a session does something unexpected. Could pair well with the existing homelab Gluetun+Mullvad egress setup.
 
 ## Push notifications on session completion/input-needed (from HolyClaude) — DONE (see README)
