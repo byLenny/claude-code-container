@@ -10,8 +10,9 @@
 #
 # Notes:
 #   - The starter allowlist (workspace/.devtools/egress-allowlist.txt,
-#     created on first start) covers Claude, GitHub, npm/PyPI, Debian apt
-#     and Java toolchains. Blocked hosts show up in the dashboard with an
+#     created on first start) covers Claude, common git hosts (GitHub,
+#     GitLab, Bitbucket, Codeberg), common package registries and Debian
+#     apt. Blocked hosts show up in the dashboard with an
 #     "Allow" button.
 #   - Only ports 80 and 443 are allowed, and only through the proxy.
 #   - Not a sandbox: root processes, and anything reachable through an

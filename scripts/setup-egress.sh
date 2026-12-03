@@ -47,20 +47,69 @@ github.com
 *.github.com
 *.githubusercontent.com
 
-# Package registries
+# Other git hosts
+gitlab.com
+*.gitlab.com
+bitbucket.org
+*.bitbucket.org
+codeberg.org
+
+# JavaScript: npm, Yarn, Node.js
 registry.npmjs.org
+registry.yarnpkg.com
+nodejs.org
+
+# Python
 pypi.org
 files.pythonhosted.org
-deb.debian.org
-security.debian.org
 
-# Java toolchains
+# Java / Kotlin / Scala: SDKMAN, Maven Central, Gradle
 api.sdkman.io
 *.sdkman.io
 repo1.maven.org
+repo.maven.apache.org
 services.gradle.org
 downloads.gradle.org
 plugins.gradle.org
+
+# Rust (crates.io)
+crates.io
+index.crates.io
+static.crates.io
+
+# Go
+proxy.golang.org
+sum.golang.org
+go.dev
+dl.google.com
+
+# Ruby
+rubygems.org
+index.rubygems.org
+*.rubygems.org
+
+# PHP (Composer)
+packagist.org
+repo.packagist.org
+
+# .NET (NuGet)
+api.nuget.org
+*.nuget.org
+
+# Dart / Elixir
+pub.dev
+hex.pm
+repo.hex.pm
+
+# Container images (Docker Hub, GitHub Container Registry)
+registry-1.docker.io
+auth.docker.io
+production.cloudflare.docker.com
+ghcr.io
+
+# Debian packages
+deb.debian.org
+security.debian.org
 LIST
     chown dev:dev "$ALLOWLIST"
 fi

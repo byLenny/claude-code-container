@@ -290,8 +290,11 @@ that ignore `HTTP(S)_PROXY` fail instead of bypassing the list. Hosts
 resolving to loopback or link-local addresses are refused even if
 allowlisted.
 
-A starter list covering Claude, GitHub, npm/PyPI, Debian apt and the Java
-toolchains is written on first start. The dashboard's **Network allowlist**
+A starter list covering Claude, GitHub/GitLab/Bitbucket/Codeberg, the common
+package registries (npm, PyPI, Maven/Gradle, crates.io, Go, RubyGems,
+Packagist, NuGet, pub.dev, Hex), container registries and Debian apt is
+written on first start — an existing `egress-allowlist.txt` is never
+overwritten, so add new hosts to it yourself. The dashboard's **Network allowlist**
 section shows recently blocked hosts with an **Allow** button, plus add and
 remove; changes apply immediately. If the firewall rules can't be applied
 the dashboard says "Not enforced" (proxy-only).
