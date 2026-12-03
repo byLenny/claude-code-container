@@ -3,3 +3,6 @@ workspace/*
 !workspace/.devtools/
 supervisor.d/
 .ruff_cache/
+# A separate repo (or loose files) of agent rules and skills, mounted into
+# the container -- not part of this project.
+agent-config/

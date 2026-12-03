@@ -136,6 +136,21 @@ fi
 su -s /bin/bash -c 'bash /opt/scripts/bootstrap.sh' dev || \
     echo "    !! bootstrap.sh failed — continuing without first-start defaults."
 
+# Agent rules and skills from /agent-config (a bind-mounted folder, usually a
+# git repo) -- pulled and linked into ~/.claude. See sync-agent-config.sh.
+# Proxy variables are unset (the egress proxy isn't up yet), and with
+# AUTO_UPDATE=0 it only links, never touching the network.
+ln -sf /opt/scripts/sync-agent-config.sh /usr/local/bin/sync-agent-config
+if [ -d /agent-config ]; then
+    # A folder created on the host is often root- or host-user-owned; 'dev'
+    # has to be able to write it to pull into it and commit from it.
+    su -s /bin/bash -c 'test -w /agent-config' dev || chown -R dev:dev /agent-config
+    sync_args=""
+    [ "${AUTO_UPDATE:-1}" = "0" ] && sync_args="--no-pull"
+    su -s /bin/bash -c "env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy bash /opt/scripts/sync-agent-config.sh $sync_args" dev || \
+        echo "    !! sync-agent-config failed — continuing without it."
+fi
+
 # Push-notification hooks (Stop / Notification) for every session. Merged
 # into the persisted settings.json; they no-op unless NOTIFY_URLS is set.
 su -s /bin/bash -c 'bash /opt/scripts/install-hooks.sh' dev || \

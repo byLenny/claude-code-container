@@ -274,6 +274,23 @@
       <button type="submit" class="danger">Update &amp; restart</button>
     </form>
   </div>
+  {% if agent_config %}
+    <div class="session-row">
+      <span class="name">Agent config
+        {% if agent_config.version %}<code>{{ agent_config.version }}</code>{% endif %}</span>
+      <span class="meta">
+        {% if agent_config.total %}
+          {{ agent_config.counts.skills }} skills · {{ agent_config.counts.rules }} rules ·
+          {{ agent_config.counts.agents }} agents · {{ agent_config.counts.commands }} commands
+        {% else %}
+          empty — put a repo or files in <code>./agent-config</code>
+        {% endif %}
+      </span>
+      <form method="post" action="/agent-config/sync">
+        <button type="submit">Sync agent config</button>
+      </form>
+    </div>
+  {% endif %}
 
   <p style="color:#666; font-size:.8rem; margin-top:2rem;">Auto-refreshes every 15s.</p>
   <script>

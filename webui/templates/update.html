@@ -19,10 +19,13 @@
   </style>
 </head>
 <body>
-  <h1>claude-dev — Update</h1>
+  <h1>claude-dev — {{ 'Agent config' if mode == 'sync' else 'Update' }}</h1>
 
   {% if failed %}
     <p class="bad">The update did not complete.</p>
+  {% elif mode == 'sync' %}
+    <p class="ok">Agent config synced. New rules and skills apply to sessions started from now
+    on; restart a repo's server on the dashboard to refresh one that's already running.</p>
   {% elif mode == 'apply' %}
     <p class="ok" id="status">Updated. The container is restarting — this page returns to the
     dashboard as soon as it is back up.</p>

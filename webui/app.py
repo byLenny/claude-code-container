@@ -73,6 +73,9 @@ WORKSPACE = Path("/workspace")
 SCRIPTS_DIR = Path("/opt/scripts")
 APP_DIR = Path("/opt/app")
 UPDATE_SCRIPT = SCRIPTS_DIR / "update-self.sh"
+AGENT_CONFIG_DIR = Path("/agent-config")
+AGENT_CONFIG_KINDS = ("skills", "rules", "agents", "commands")
+AGENT_CONFIG_SCRIPT = SCRIPTS_DIR / "sync-agent-config.sh"
 # update-self.sh --check exits with this when origin has newer commits.
 UPDATE_AVAILABLE_EXIT = 10
 REMOVED_REPOS_FILE = WORKSPACE / ".devtools" / "removed-repos.txt"
@@ -304,12 +307,46 @@ def running_version() -> str | None:
     return proc.stdout.strip() or None
 
 
-def run_update_script(*args: str) -> tuple[int, str]:
-    """Run update-self.sh, returning (exit code, combined output). A hang or
-    a missing script is reported as a failure instead of raising."""
+def agent_config_status() -> dict | None:
+    """What's in the agent-config folder: entry counts per kind and, if it's
+    a git repo, the checked-out commit. None when the folder isn't mounted
+    (an older compose file)."""
+    if not AGENT_CONFIG_DIR.is_dir():
+        return None
+    counts = {}
+    for kind in AGENT_CONFIG_KINDS:
+        folder = AGENT_CONFIG_DIR / kind
+        try:
+            counts[kind] = sum(
+                1
+                for p in folder.iterdir()
+                if not p.name.startswith(".") and (kind != "skills" or p.is_dir())
+            )
+        except OSError:
+            counts[kind] = 0
+    version = None
     try:
         proc = subprocess.run(
-            ["bash", str(UPDATE_SCRIPT), *args],
+            ["git", "-C", str(AGENT_CONFIG_DIR), "log", "-1", "--format=%h %s"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if proc.returncode == 0:
+            version = proc.stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return {"counts": counts, "total": sum(counts.values()), "version": version}
+
+
+def run_update_script(*args: str, script: Path = UPDATE_SCRIPT) -> tuple[int, str]:
+    """Run update-self.sh (or another maintenance script), returning (exit
+    code, combined output). A hang or a missing script is reported as a
+    failure instead of raising."""
+    try:
+        proc = subprocess.run(
+            ["bash", str(script), *args],
             capture_output=True,
             text=True,
             timeout=120,
@@ -402,6 +439,7 @@ def index():
         egress_allowlist=read_egress_allowlist(),
         egress_denied=recent_egress_denials(),
         version=running_version(),
+        agent_config=agent_config_status(),
     )
 
 
@@ -535,6 +573,19 @@ def update_apply():
     return render_template(
         "update.html",
         mode="apply",
+        output=output,
+        available=False,
+        failed=code != 0,
+        version=running_version(),
+    )
+
+
+@app.route("/agent-config/sync", methods=["POST"])
+def agent_config_sync():
+    code, output = run_update_script(script=AGENT_CONFIG_SCRIPT)
+    return render_template(
+        "update.html",
+        mode="sync",
         output=output,
         available=False,
         failed=code != 0,

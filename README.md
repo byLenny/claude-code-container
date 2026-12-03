@@ -432,6 +432,49 @@ filesystem. Only enable it if that tradeoff is acceptable for this box.
 To turn it back off, go back to `docker compose up -d` without the override
 file and recreate the container.
 
+## Agent rules and skills
+
+`./agent-config` (next to `docker-compose.yml`) is mounted at `/agent-config`
+in the container and holds instructions you want **every session in every
+repo** to have. It mirrors `~/.claude`; every part is optional:
+
+```
+agent-config/
+  skills/<name>/SKILL.md     one folder per skill
+  rules/<name>.md            always-on instructions
+  agents/<name>.md           subagent definitions
+  commands/<name>.md         slash commands
+```
+
+At every start each entry is symlinked into `~/.claude/<kind>/`. Editing a
+file there takes effect on its own; adding or removing an entry is picked up
+by the next start or by `sync-agent-config`. Existing entries it didn't
+create (the managed `rules/devtools.md`, a skill you installed by hand) are
+left alone with a warning. Because it all lives in the folder rather than
+the `claude-config` volume, it survives `docker compose down -v` and you can
+edit it from the host too.
+
+**As a git repo** — the folder can be a checkout you keep versioned, and
+the container keeps it current:
+
+- clone it yourself into `./agent-config`, **or** set `AGENT_CONFIG_REPO`
+  (`owner/repo` or a URL, optionally `AGENT_CONFIG_BRANCH`) in `.env` and it's
+  cloned into the folder at start while the folder is still empty — private
+  repos use `GH_TOKEN`;
+- every start then fast-forwards it (skipped with `AUTO_UPDATE=0`), and the
+  dashboard's **Sync agent config** button or `sync-agent-config` does it on
+  demand. A pull is fast-forward only and skipped while there are
+  uncommitted changes, so local work is never overwritten;
+- to change a rule or skill, edit it in `/agent-config` — sessions can do
+  this themselves — then commit and push from there (`gh`/`git` are
+  authenticated if `GH_TOKEN` is set). Nothing is committed or pushed
+  automatically.
+
+Running sessions load rules and skills when they start, so restart a repo's
+server on the dashboard to refresh one that's already up. Adding the mount
+to an existing install needs `docker compose up -d` once to recreate the
+container; the rest arrives via [self-update](#updating).
+
 ## Updating
 
 The container keeps itself on the latest `main` of this project:
