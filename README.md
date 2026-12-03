@@ -237,6 +237,18 @@ Things to know:
 - The Dockerfile install step was written without being run; the Playwright
   MCP version is `latest` until pinned (`PLAYWRIGHT_MCP_VERSION`).
 
+## Environment info
+
+`scripts/environment-info.sh` prints a short, secret-free summary of what
+the container can do right now: repos, toolchain versions, JDKs, whether
+Docker, the network allowlist, push notifications and a headless browser
+are on, and how to extend each. It is registered as a Claude Code
+`SessionStart` hook, so every session starts knowing its own environment
+(instead of discovering limits by failing), and it's shown in the
+dashboard's **Environment** panel. It reports only yes/no and counts,
+never tokens or URLs. Run it yourself with
+`docker exec -it claude-dev /opt/scripts/environment-info.sh`.
+
 ## Agent board
 
 The dashboard's **Agent board** lets you queue work per repo instead of

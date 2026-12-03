@@ -161,6 +161,12 @@
     </div>
   {% endif %}
 
+  <h2>Environment</h2>
+  <details>
+    <summary class="empty" style="cursor:pointer">What this container can do (also given to Claude at the start of every session)</summary>
+    <pre style="background:#1b1b1b; border:1px solid #333; border-radius:8px; padding:.8rem 1rem; max-width:760px; white-space:pre-wrap; font-size:.8rem">{{ environment }}</pre>
+  </details>
+
   <h2>Agent board</h2>
   <p class="empty" style="max-width:640px">
     Queue work for a repo; the worker runs each task as a headless Claude Code
