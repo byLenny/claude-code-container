@@ -1,6 +1,10 @@
 services:
   claude-dev:
-    build: .
+    build:
+      context: .
+      args:
+        # "full" (default) or "slim" -- see .env.example.
+        IMAGE_VARIANT: ${IMAGE_VARIANT:-full}
     container_name: claude-dev
     hostname: claude-dev
     restart: unless-stopped

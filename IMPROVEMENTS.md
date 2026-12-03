@@ -17,7 +17,7 @@ HolyClaude integrates Apprise (100+ notification services) to ping when a long s
 ## Version-pinned Claude Code CLI (from claude-code-docker)
 Pin the CLI version in the Dockerfile instead of always installing latest. Gives reproducible builds and control over update timing instead of being surprised by a CLI change mid-session.
 
-## Slim vs. full image split (from HolyClaude)
+## Slim vs. full image split (from HolyClaude) — DONE (see README, `IMAGE_VARIANT`)
 Ship a lean base image with core tools only; let Claude install anything extra on-demand when a task actually needs it. Keeps base image size down since most sessions never touch most pre-installed tooling anyway.
 
 ## Agent-board / task-queue UI (from HolyCode's Paperclip, lower priority)
