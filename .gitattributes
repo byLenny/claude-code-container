@@ -7,3 +7,7 @@
 *.sh text eol=lf
 entrypoint.sh text eol=lf
 Dockerfile text eol=lf
+
+# Copied into the image and read by Claude Code sessions inside the Linux
+# container (see entrypoint.sh), so keep it LF like the scripts next to it.
+scripts/devtools-rules.md text eol=lf

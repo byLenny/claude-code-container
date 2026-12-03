@@ -1,50 +1,221 @@
 #!/bin/bash
-# Diffs packages.txt against what's actually installed, shows a short
-# description of anything pending, and asks for confirmation before
-# installing. Pass --yes to skip the prompt (used non-interactively
-# at container boot for already-approved packages).
+# Usage: install-packages [--yes]
+#
+#   (no flag)  Review what's been queued with add-package: lists each request
+#              with a short description, asks once, then installs it and moves
+#              it to the approved list. Needs a terminal.
+#   --yes      Non-interactive: re-apply the already-APPROVED list only. This is
+#              what entrypoint.sh runs on every boot. It never approves, and
+#              never installs, anything still waiting in the pending list.
+#
+# Entry syntax and the supported ecosystems: see packages-lib.sh.
 set -euo pipefail
-PACKAGES_FILE=/workspace/.devtools/packages.txt
-AUTO_YES=0
-[ "${1:-}" = "--yes" ] && AUTO_YES=1
+# shellcheck source=packages-lib.sh
+source "$(dirname "$(readlink -f "$0")")/packages-lib.sh"
 
-mkdir -p "$(dirname "$PACKAGES_FILE")"
-touch "$PACKAGES_FILE"
+BOOT=0
+case "${1:-}" in
+    "") ;;
+    --yes) BOOT=1 ;;
+    *)
+        echo "Usage: install-packages [--yes]" >&2
+        exit 2
+        ;;
+esac
 
-mapfile -t TRACKED < <(grep -vE '^\s*(#|$)' "$PACKAGES_FILE" || true)
-if [ "${#TRACKED[@]}" -eq 0 ]; then
-    echo "No packages tracked yet. Use: add-package <name>"
+ensure_lists
+
+INSTALLED_OK=()
+INSTALL_FAILED=()
+
+apt_install() {
+    sudo apt-get "${APT_OPTS[@]}" install -y --no-install-recommends "$@"
+}
+
+install_apt_group() {
+    local e specs=()
+    for e in "$@"; do specs+=("$(entry_spec "$e")"); done
+    if apt_install "${specs[@]}"; then
+        INSTALLED_OK+=("$@")
+    elif [ "$#" -gt 1 ]; then
+        # One bad name fails the whole apt-get run, so retry one at a time:
+        # only the typo gets rejected, not everything queued with it.
+        for e in "$@"; do
+            if apt_install "$(entry_spec "$e")"; then
+                INSTALLED_OK+=("$e")
+            else
+                INSTALL_FAILED+=("$e")
+            fi
+        done
+    else
+        INSTALL_FAILED+=("$@")
+    fi
+}
+
+# Installs every entry given, apt first (KINDS order) so toolchains requested
+# alongside language packages exist by the time those run. Fills INSTALLED_OK
+# and INSTALL_FAILED.
+install_all() {
+    local kind entry hint group
+    INSTALLED_OK=()
+    INSTALL_FAILED=()
+    for kind in "${KINDS[@]}"; do
+        group=()
+        for entry in "$@"; do
+            if [ "$(entry_kind "$entry")" = "$kind" ]; then
+                group+=("$entry")
+            fi
+        done
+        [ "${#group[@]}" -gt 0 ] || continue
+
+        if [ "$kind" = apt ]; then
+            install_apt_group "${group[@]}"
+            continue
+        fi
+
+        if ! toolchain_ok "$kind"; then
+            hint=$(toolchain_hint "$kind")
+            echo "  ! skipping ${#group[@]} $kind package(s) — $hint" >&2
+            INSTALL_FAILED+=("${group[@]}")
+            continue
+        fi
+        for entry in "${group[@]}"; do
+            echo "==> $entry"
+            if install_one "$entry"; then
+                INSTALLED_OK+=("$entry")
+            else
+                INSTALL_FAILED+=("$entry")
+            fi
+        done
+    done
+}
+
+# Entries from the given list that aren't installed yet.
+not_installed() {
+    local entry
+    for entry in "$@"; do
+        entry_installed "$entry" || printf '%s\n' "$entry"
+    done
+}
+
+has_apt() {
+    local entry
+    for entry in "$@"; do
+        [ "$(entry_kind "$entry")" = apt ] && return 0
+    done
+    return 1
+}
+
+# Drop the given entries from the pending list. Re-reads the file rather than
+# trusting an earlier snapshot, so a request queued meanwhile isn't lost.
+drop_pending() {
+    [ "$#" -gt 0 ] || return 0
+    local tmp
+    tmp=$(mktemp)
+    grep -vxFf <(printf '%s\n' "$@") "$PENDING_FILE" >"$tmp" || true
+    cat "$tmp" >"$PENDING_FILE"
+    rm -f "$tmp"
+}
+
+promote() {
+    local entry
+    for entry in "$@"; do
+        grep -qxF -- "$entry" "$PACKAGES_FILE" || printf '%s\n' "$entry" >>"$PACKAGES_FILE"
+    done
+    drop_pending "$@"
+}
+
+report_failures() {
+    [ "${#INSTALL_FAILED[@]}" -eq 0 ] && return 0
+    echo ""
+    echo "Failed (still in their list — check names, versions and toolchains):"
+    printf '  - %s\n' "${INSTALL_FAILED[@]}"
+}
+
+# ---- boot: re-apply approved only ----------------------------------------
+if [ "$BOOT" -eq 1 ]; then
+    mapfile -t APPROVED < <(read_entries "$PACKAGES_FILE")
+    mapfile -t TODO < <(not_installed "${APPROVED[@]}")
+    if [ "${#TODO[@]}" -eq 0 ]; then
+        echo "All approved packages are already installed."
+    else
+        echo "Re-applying ${#TODO[@]} approved package(s):"
+        printf '  %s\n' "${TODO[@]}"
+        if has_apt "${TODO[@]}"; then
+            sudo apt-get "${APT_OPTS[@]}" update -qq
+        fi
+        install_all "${TODO[@]}"
+        echo "Installed ${#INSTALLED_OK[@]} of ${#TODO[@]}."
+        report_failures
+    fi
+
+    mapfile -t WAITING < <(read_entries "$PENDING_FILE")
+    if [ "${#WAITING[@]}" -gt 0 ]; then
+        echo "${#WAITING[@]} package request(s) awaiting review — run 'install-packages' in a terminal."
+    fi
+    if [ "${#INSTALL_FAILED[@]}" -gt 0 ]; then
+        exit 1
+    fi
     exit 0
 fi
 
-PENDING=()
-for pkg in "${TRACKED[@]}"; do
-    if ! dpkg -s "$pkg" >/dev/null 2>&1; then
-        PENDING+=("$pkg")
-    fi
-done
-
-if [ "${#PENDING[@]}" -eq 0 ]; then
-    echo "All tracked packages are already installed. Nothing to do."
+# ---- interactive: review the queue ---------------------------------------
+mapfile -t REQUESTED < <(read_entries "$PENDING_FILE")
+if [ "${#REQUESTED[@]}" -eq 0 ]; then
+    echo "No package requests awaiting review. Queue one with: add-package <name>"
     exit 0
 fi
 
-echo "The following tracked packages are not yet installed:"
+if has_apt "${REQUESTED[@]}"; then
+    sudo apt-get "${APT_OPTS[@]}" update -qq
+fi
+
+echo "Awaiting your review (queued with add-package):"
 echo ""
-sudo apt-get update -qq
-for pkg in "${PENDING[@]}"; do
-    desc=$(apt-cache show "$pkg" 2>/dev/null | grep -m1 '^Description:' | sed 's/^Description: //')
-    printf "  %-25s %s\n" "$pkg" "${desc:-(no description found — check the package name)}"
+for entry in "${REQUESTED[@]}"; do
+    desc=$(entry_describe "$entry")
+    note=""
+    if entry_installed "$entry"; then
+        note=" [already installed]"
+    fi
+    printf "  %-34s %s%s\n" "$entry" "${desc:-(no description found — check the name)}" "$note"
 done
 echo ""
 
-if [ "$AUTO_YES" -eq 0 ]; then
-    read -rp "Install these ${#PENDING[@]} package(s)? [y/N] " confirm
-    if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
-        echo "Aborted. Nothing installed."
-        exit 0
-    fi
+if [ ! -t 0 ]; then
+    echo "Approving needs a terminal, so nothing was installed. Run 'install-packages'"
+    echo "from the browser terminal or: docker exec -it claude-dev install-packages"
+    exit 0
 fi
 
-sudo apt-get install -y --no-install-recommends "${PENDING[@]}"
-echo "Installed ${#PENDING[@]} package(s)."
+echo "To approve only some, answer n, trim $PENDING_FILE, and rerun."
+read -rp "Install and approve these ${#REQUESTED[@]} package(s)? [y/N/d(iscard)] " confirm
+case "$confirm" in
+    [Yy])
+        mapfile -t TODO < <(not_installed "${REQUESTED[@]}")
+        if [ "${#TODO[@]}" -gt 0 ]; then
+            install_all "${TODO[@]}"
+        else
+            INSTALLED_OK=()
+            INSTALL_FAILED=()
+        fi
+        # Approve what's now present: freshly installed, or already was.
+        APPROVE=()
+        for entry in "${REQUESTED[@]}"; do
+            if entry_installed "$entry"; then
+                APPROVE+=("$entry")
+            fi
+        done
+        promote "${APPROVE[@]}"
+        echo ""
+        echo "Approved ${#APPROVE[@]} package(s); they'll be re-applied whenever the container is recreated."
+        report_failures
+        ;;
+    [Dd])
+        drop_pending "${REQUESTED[@]}"
+        echo "Discarded ${#REQUESTED[@]} request(s). Nothing installed."
+        ;;
+    *)
+        echo "Nothing installed. The requests stay queued."
+        ;;
+esac

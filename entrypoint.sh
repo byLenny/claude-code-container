@@ -67,12 +67,14 @@ echo "==> [3/7] Re-applying approved packages from $PACKAGES_FILE"
 # Non-interactive: this file only ever contains packages that were already
 # reviewed via install-packages.sh, so re-provisioning them on every boot
 # (needed because plain container recreation loses anything installed ad hoc)
-# does not need another confirmation prompt.
+# does not need another confirmation prompt. Requests queued with add-package
+# live in packages.pending.txt instead and are NOT touched here: --yes never
+# approves anything. It only reports how many are waiting.
 # Proxy variables (set by the optional egress filter) are unset here: the
 # proxy isn't running yet, and this root-side step is deliberately direct.
 env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
     bash /opt/scripts/install-packages.sh --yes || \
-    echo "!! Some packages in packages.txt failed to install — check the list for typos."
+    echo "!! Some approved packages failed to install — check the list for typos or a missing toolchain."
 rm -rf /var/lib/apt/lists/*
 
 echo "==> [4/7] Checking for optional Docker socket access"
@@ -94,6 +96,11 @@ fi
 
 echo "==> [5/7] Checking Claude Code authentication"
 mkdir -p "$CLAUDE_HOME"
+# Tell every session how to ask for tools (add-package, reviewed by the user).
+# A user-level rules file, so it applies in every repo without touching the
+# user's own ~/.claude/CLAUDE.md. Overwritten on each boot: it's managed here.
+mkdir -p "$CLAUDE_HOME/rules"
+cp /opt/scripts/devtools-rules.md "$CLAUDE_HOME/rules/devtools.md"
 chown -R dev:dev /home/dev
 AUTHENTICATED=0
 if find "$CLAUDE_HOME" -maxdepth 1 -iname '*credential*' -o -iname '*.session*' 2>/dev/null | grep -q .; then

@@ -1,32 +1,57 @@
 #!/bin/bash
-# Usage: add-package <apt-package> [<apt-package> ...]
-# Appends packages to the tracked list. Doesn't install anything —
-# run `install-packages` afterwards to review and apply.
+# Usage: add-package <name> [<name> ...]
+#
+# Queues packages for review -- it never installs anything. Names are apt
+# packages by default; prefix with an ecosystem for language packages:
+#
+#   add-package ffmpeg npm:typescript pip:httpie cargo:ripgrep go:golang.org/x/tools/cmd/goimports
+#
+# Ecosystems: apt (default), npm, pip, cargo, go, gem, composer, dotnet, sdk
+# (SDKMAN: maven, gradle, kotlin, extra JDKs, ...). Pin a version with @
+# (pip uses ==). Language packages need their toolchain, which is itself a
+# request: add-package golang-go
+#
+# A human then runs `install-packages` in a terminal to see what's queued,
+# approve it, and install it. Only approved packages are re-applied when the
+# container is recreated.
 set -euo pipefail
-PACKAGES_FILE=/workspace/.devtools/packages.txt
+# shellcheck source=packages-lib.sh
+source "$(dirname "$(readlink -f "$0")")/packages-lib.sh"
 
 if [ "$#" -eq 0 ]; then
-    echo "Usage: add-package <apt-package> [<apt-package> ...]"
+    echo "Usage: add-package <name> [<name> ...]"
+    echo "       default is apt; prefix with one of: ${KINDS[*]:1}"
+    echo "       e.g. add-package ffmpeg npm:typescript cargo:ripgrep sdk:maven"
     exit 1
 fi
 
-mkdir -p "$(dirname "$PACKAGES_FILE")"
-touch "$PACKAGES_FILE"
+ensure_lists
 
-added=0
-for pkg in "$@"; do
-    if grep -qxF "$pkg" "$PACKAGES_FILE" 2>/dev/null; then
-        echo "  (already tracked) $pkg"
+queued=0
+bad=0
+for arg in "$@"; do
+    if ! entry_valid "$arg"; then
+        echo "  ! invalid package name, skipped: $arg" >&2
+        bad=$((bad + 1))
+        continue
+    fi
+    entry=$(entry_canon "$arg")
+    if grep -qxF -- "$entry" "$PACKAGES_FILE"; then
+        echo "  (already approved) $entry"
+    elif grep -qxF -- "$entry" "$PENDING_FILE"; then
+        echo "  (already queued) $entry"
     else
-        echo "$pkg" >> "$PACKAGES_FILE"
-        echo "  + $pkg"
-        added=$((added + 1))
+        echo "$entry" >> "$PENDING_FILE"
+        echo "  + $entry"
+        queued=$((queued + 1))
     fi
 done
 
-if [ "$added" -gt 0 ]; then
+if [ "$queued" -gt 0 ]; then
     echo ""
-    echo "Added $added package(s) to $PACKAGES_FILE."
-    echo "Run 'install-packages' to review and install them now,"
-    echo "or they'll be applied automatically next container start."
+    echo "Queued $queued package(s) in $PENDING_FILE."
+    echo "Nothing is installed yet: they need the user's approval. Ask the user"
+    echo "to run 'install-packages' in a terminal to review and install them."
 fi
+
+[ "$bad" -eq 0 ]

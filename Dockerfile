@@ -197,6 +197,23 @@ RUN export IMAGE_VARIANT="${IMAGE_VARIANT}" JDK17_VERSION="${JDK17_VERSION}" JDK
 ENV JAVA_HOME=/home/dev/.sdkman/candidates/java/current
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
+# --- Where reviewed language packages land (see scripts/packages-lib.sh) ----
+# add-package / install-packages install per-ecosystem packages into dev's
+# home -- no root needed, no system dirs touched -- and these point each
+# ecosystem's tool at a fixed spot and put the resulting binaries on PATH, so
+# a tool installed by one session works in every other one, and in
+# supervisord-spawned sessions that never source a profile. Nothing here
+# installs a toolchain (cargo, go, ruby, composer, dotnet): those are
+# requested on demand like any other package. pip --user and the symlinks
+# SDKMAN-installed tools get both end up in ~/.local/bin.
+ENV CARGO_HOME=/home/dev/.cargo \
+    GOBIN=/home/dev/go/bin \
+    GEM_HOME=/home/dev/.gem \
+    COMPOSER_HOME=/home/dev/.composer \
+    DOTNET_CLI_HOME=/home/dev \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1
+ENV PATH="/home/dev/.local/bin:${CARGO_HOME}/bin:${GOBIN}:${GEM_HOME}/bin:${COMPOSER_HOME}/vendor/bin:/home/dev/.dotnet/tools:${PATH}"
+
 # --- App files: a git checkout of this project's own main branch ----------
 # The image clones the project rather than COPYing the build context, so
 # every build gets the latest main -- and, because /opt/app stays a real
