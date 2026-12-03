@@ -256,8 +256,10 @@ From here, day-to-day usage is just:
 
 - `docker exec -it claude-dev clone-repo owner/repo` to add another repo.
 - Open the dashboard to jump into any session from your phone or desktop.
-- `docker exec -it claude-dev add-package <name>` then `install-packages` if
-  a repo needs an extra apt package (see the README for details).
+- Sessions queue tools they need with `add-package`; run
+  `docker exec -it claude-dev install-packages` to review and approve them.
+  It covers apt plus npm, pip, cargo, go, gem, composer, dotnet and SDKMAN
+  packages (see the README for details).
 
 Git, Python, Node, curl/wget, shellcheck, and Java (17, 21, and the current
 latest, via SDKMAN) are already preloaded in every session — see [What's

@@ -318,10 +318,12 @@ so edits or deletions you make to that `CLAUDE.md` stick. An existing
 This describes the default `IMAGE_VARIANT=full`. Set `IMAGE_VARIANT=slim` in
 `.env` and rebuild to skip `build-essential` and the preloaded JDKs for a
 much smaller image; install them on demand when a task needs them
-(`add-package build-essential && install-packages`, `sdk install java
-<version>`). JDKs installed with `sdk` live outside the persisted volumes,
-so they're lost when the container is recreated (a plain restart keeps
-them); `build-essential` survives because `add-package` tracks it.
+(`add-package build-essential sdk:java@<version>`, then `install-packages`
+— see [Installing extra tools](#installing-extra-tools)). A JDK installed
+straight with `sdk install` lives outside the persisted volumes, so it's
+lost when the container is recreated (a plain restart keeps it); one
+installed through `add-package` survives because the approved list is
+re-applied on every start.
 
 Every repo session starts with `git`, `python3`, `node`, `curl`, `wget`, and
 `shellcheck` already on `PATH`, plus Java via
@@ -342,24 +344,73 @@ sdk list java                 # see what's installed, and what else you could ad
 
 ## Installing extra tools
 
+Sessions and you both **request** tools; only you **approve** them.
+
 ```bash
-docker exec -it claude-dev add-package ffmpeg
-docker exec -it claude-dev install-packages     # shows what's pending, asks to confirm
+docker exec -it claude-dev add-package ffmpeg npm:typescript cargo:ripgrep   # queue
+docker exec -it claude-dev install-packages     # review the queue, approve + install
 ```
 
-Approved packages live in `workspace/.devtools/packages.txt` (bind-mounted,
-so it survives container recreation) and get silently re-installed on every
-container start — no re-confirmation needed since they were already
-reviewed once.
+`add-package` never installs anything. It appends to
+`workspace/.devtools/packages.pending.txt`. `install-packages` (needs a
+terminal, so also from the browser terminal) lists every request with a short
+description from its registry, then asks once: install and approve, leave
+queued, or discard. To approve only some, answer no, trim the pending file,
+and run it again. Every session is told about this through a managed rules
+file (`~/.claude/rules/devtools.md`), so a session that needs a tool queues it
+and tells you, rather than installing it itself. Anything installed is visible
+to every session at once, since they all share one container.
 
-To trim packages you no longer need:
+Approved packages live in `workspace/.devtools/packages.txt` (bind-mounted, so
+it survives container recreation) and are re-installed silently on every
+container start. That boot step only ever applies the approved list — a
+pending request is never installed until you approve it — and prints how many
+are waiting.
+
+| Prefix | Ecosystem | Installs with |
+| --- | --- | --- |
+| *(none)* or `apt:` | system packages | `apt-get install` |
+| `npm:` | Node.js | `npm install -g` |
+| `pip:` | Python | `pip install --user` |
+| `cargo:` | Rust | `cargo install` |
+| `go:` | Go | `go install <module/path>@version` |
+| `gem:` | Ruby | `gem install` |
+| `composer:` | PHP | `composer global require` |
+| `dotnet:` | .NET | `dotnet tool install --global` |
+| `sdk:` | JVM tooling via SDKMAN | `sdk install` (maven, gradle, kotlin, scala, extra JDKs, …) |
+
+Pin a version with `@` (`npm:typescript@5`, `sdk:java@21.0.12+1.1-tem`), or
+`==` for pip. Everything except apt installs into `dev`'s home, so no root is
+involved, and the `Dockerfile` puts each ecosystem's `bin` directory on `PATH`.
+SDKMAN tools are symlinked into `~/.local/bin`, since supervisord-spawned
+sessions never source SDKMAN's init script.
+
+Language packages need their toolchain, which the image doesn't preload (only
+Node, Python and Java are). Request it like anything else — `add-package
+golang-go`, `ruby`, `composer`, `cargo` — in the same batch: apt entries
+install first, and a missing toolchain is reported by name instead of failing
+obscurely. Debian's `cargo` and `golang-go` are old; for a current Rust or Go,
+install the upstream toolchain from a terminal. The .NET SDK isn't in Debian's
+repos, so add Microsoft's apt repository first.
+
+Persistence is the approved list being replayed, not a saved filesystem, so a
+recreated container re-downloads everything (and recompiles `cargo`
+packages, which is slow). Packages are only tracked by name: a pin is
+honoured when installing, but changing it later doesn't reinstall something
+that's already present.
+
+The review is a convention, not a security boundary: `dev` keeps `sudo
+apt-get`, which can already run arbitrary commands as root, so a session that
+ignores the rules file can still install on its own.
+
+To trim approved packages you no longer need:
 
 ```bash
 docker exec -it claude-dev slim-packages
 ```
 
-This scans your repos for references to each tracked package and suggests
-(never auto-applies beyond editing the tracked list) removing ones that
+This scans your repos for references to each approved package and suggests
+(never auto-applies beyond editing the approved list) removing ones that
 don't seem to be used by anything currently in `/workspace`.
 
 ## Optional: Docker control from inside the container
