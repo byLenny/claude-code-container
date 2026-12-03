@@ -1,0 +1,5 @@
+# The Dockerfile clones this project from GitHub instead of COPYing from the
+# build context, so nothing here is needed -- and ./workspace (every cloned
+# repo) and ./agent-config would otherwise be sent to the Docker daemon on
+# every build. Add exceptions below if a COPY is ever introduced.
+*

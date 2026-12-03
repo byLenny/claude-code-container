@@ -233,8 +233,15 @@ ENV PATH="/home/dev/.local/bin:${CARGO_HOME}/bin:${GOBIN}:${GEM_HOME}/bin:${COMP
 ARG APP_REPO=byLenny/claude-code-container
 ARG APP_BRANCH=main
 ADD https://api.github.com/repos/${APP_REPO}/git/refs/heads/${APP_BRANCH} /tmp/app-ref.json
-RUN git clone --branch "${APP_BRANCH}" "https://github.com/${APP_REPO}.git" /opt/app \
+# .gitattributes asks for CRLF on checkout (the Windows-friendly default),
+# and git applies that on Linux too -- so a plain clone would hand the
+# container CRLF supervisord.conf, requirements.txt, templates and so on.
+# $GIT_DIR/info/attributes outranks .gitattributes, so pin LF there, before
+# the first checkout; update-self's later resets keep honouring it.
+RUN git clone --no-checkout --branch "${APP_BRANCH}" "https://github.com/${APP_REPO}.git" /opt/app \
     && rm -f /tmp/app-ref.json \
+    && printf '* text=auto eol=lf\n' > /opt/app/.git/info/attributes \
+    && git -C /opt/app reset --hard --quiet \
     && git -C /opt/app rev-parse HEAD > /opt/app-build-rev \
     && git -C /opt/app config core.fileMode false \
     && pip3 install --break-system-packages --no-cache-dir -r /opt/app/webui/requirements.txt \
