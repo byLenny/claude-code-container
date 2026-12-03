@@ -30,6 +30,12 @@ services:
       # .env.example. Optional.
       - GIT_USER_NAME=${GIT_USER_NAME:-}
       - GIT_USER_EMAIL=${GIT_USER_EMAIL:-}
+      # Agent board worker settings -- see .env.example. All optional.
+      - BOARD_POLL=${BOARD_POLL:-10}
+      - BOARD_MAX_PARALLEL=${BOARD_MAX_PARALLEL:-2}
+      - BOARD_TASK_TIMEOUT=${BOARD_TASK_TIMEOUT:-3600}
+      - BOARD_PERMISSION_MODE=${BOARD_PERMISSION_MODE:-acceptEdits}
+      - BOARD_ALLOWED_TOOLS=${BOARD_ALLOWED_TOOLS:-Read,Edit,Write,Glob,Grep,Bash}
       # Push notifications when a session finishes or needs input -- see
       # .env.example. Optional: leave NOTIFY_URLS unset to disable.
       - NOTIFY_URLS=${NOTIFY_URLS:-}
