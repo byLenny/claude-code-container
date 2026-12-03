@@ -155,6 +155,46 @@
     </div>
   {% endif %}
 
+  {% if egress %}
+    <h2>Network allowlist</h2>
+    {% if egress == 'enforced' %}
+      <p class="empty">Sessions can only reach the hosts below (ports 80/443, via the filtering proxy).</p>
+    {% else %}
+      <div class="terminal-banner">
+        <strong>Not enforced.</strong> The proxy is running but the firewall rules
+        couldn't be applied (is <code>NET_ADMIN</code> granted?), so tools that
+        ignore the proxy settings can still reach anything.
+      </div>
+    {% endif %}
+    {% for h in egress_denied %}
+      <div class="session-row">
+        <span class="name">{{ h }}</span>
+        <span class="meta">blocked recently</span>
+        <form method="post" action="/egress/add">
+          <input type="hidden" name="host" value="{{ h }}">
+          <button type="submit">Allow</button>
+        </form>
+      </div>
+    {% endfor %}
+    {% for h in egress_allowlist %}
+      <div class="session-row">
+        <span class="name">{{ h }}</span>
+        <form method="post" action="/egress/remove">
+          <input type="hidden" name="host" value="{{ h }}">
+          <button type="submit" class="danger">Remove</button>
+        </form>
+      </div>
+    {% endfor %}
+    <div class="panel">
+      <form method="post" action="/egress/add">
+        <label for="egress-host">Allow a host (e.g. example.com or *.example.com)</label>
+        <input type="text" id="egress-host" name="host" required
+               pattern="(\*\.)?[A-Za-z0-9][A-Za-z0-9.\-]*" placeholder="example.com">
+        <div class="btn-row"><button type="submit">Allow</button></div>
+      </form>
+    </div>
+  {% endif %}
+
   <p style="color:#666; font-size:.8rem; margin-top:2rem;">Auto-refreshes every 15s.</p>
 </body>
 </html>
