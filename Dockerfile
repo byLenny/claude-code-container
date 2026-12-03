@@ -1,6 +1,11 @@
 FROM debian:12-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
+# "full" (default) preloads build-essential and JDK 17/21/latest. "slim"
+# skips both for a much smaller image; install what a task needs on demand
+# (add-package build-essential; sdk install java <version>). Set via
+# IMAGE_VARIANT in .env -- see .env.example.
+ARG IMAGE_VARIANT=full
 # Bump deliberately for a newer ttyd release — checked against its
 # published SHA256SUMS below, since (unlike the apt sources above) this
 # is an unsigned GitHub release binary, not a gpg-verified repo.
@@ -9,12 +14,18 @@ ARG TTYD_VERSION=1.7.7
 # --- Base toolchain -----------------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git tmux curl wget ca-certificates sudo gnupg \
-        build-essential python3 python3-pip python3-venv \
+        python3 python3-pip python3-venv \
         ripgrep jq unzip zip less shellcheck \
         supervisor \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
+
+RUN if [ "$IMAGE_VARIANT" = "full" ]; then \
+        apt-get update \
+        && apt-get install -y --no-install-recommends build-essential \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 # --- Docker CLI only (no daemon) — used only if /var/run/docker.sock is  --
 # bind-mounted at runtime via docker-compose.docker-access.yml. Installing
@@ -130,7 +141,7 @@ ENV CLAUDE_CONFIG_DIR=/home/dev/.claude
 ARG JDK17_VERSION=17.0.20-tem
 ARG JDK21_VERSION=21.0.12+1.1-tem
 ARG JDK_LATEST_VERSION=26.0.2+1.1-tem
-RUN export JDK17_VERSION="${JDK17_VERSION}" JDK21_VERSION="${JDK21_VERSION}" JDK_LATEST_VERSION="${JDK_LATEST_VERSION}" \
+RUN export IMAGE_VARIANT="${IMAGE_VARIANT}" JDK17_VERSION="${JDK17_VERSION}" JDK21_VERSION="${JDK21_VERSION}" JDK_LATEST_VERSION="${JDK_LATEST_VERSION}" \
     && su -s /bin/bash -c ' \
         set -e; \
         curl -s https://get.sdkman.io | bash; \
@@ -141,10 +152,12 @@ RUN export JDK17_VERSION="${JDK17_VERSION}" JDK21_VERSION="${JDK21_VERSION}" JDK
             echo "sdkman_auto_answer=true" >> "$CONFIG"; \
         fi; \
         source "$HOME/.sdkman/bin/sdkman-init.sh"; \
-        sdk install java "$JDK17_VERSION"; \
-        sdk install java "$JDK21_VERSION"; \
-        sdk install java "$JDK_LATEST_VERSION"; \
-        sdk default java "$JDK21_VERSION" \
+        if [ "$IMAGE_VARIANT" = "full" ]; then \
+            sdk install java "$JDK17_VERSION"; \
+            sdk install java "$JDK21_VERSION"; \
+            sdk install java "$JDK_LATEST_VERSION"; \
+            sdk default java "$JDK21_VERSION"; \
+        fi \
     ' dev
 
 # JAVA_HOME/PATH set at the image level (not just dev's .bashrc) so java

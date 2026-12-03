@@ -230,6 +230,14 @@ so edits or deletions you make to that `CLAUDE.md` stick. An existing
 
 ## What's preloaded
 
+This describes the default `IMAGE_VARIANT=full`. Set `IMAGE_VARIANT=slim` in
+`.env` and rebuild to skip `build-essential` and the preloaded JDKs for a
+much smaller image; install them on demand when a task needs them
+(`add-package build-essential && install-packages`, `sdk install java
+<version>`). JDKs installed with `sdk` live outside the persisted volumes,
+so they're lost when the container is recreated (a plain restart keeps
+them); `build-essential` survives because `add-package` tracks it.
+
 Every repo session starts with `git`, `python3`, `node`, `curl`, `wget`, and
 `shellcheck` already on `PATH`, plus Java via
 [SDKMAN](https://sdkman.io/) — JDK 17 and 21 (the two current LTS releases)
