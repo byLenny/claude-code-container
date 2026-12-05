@@ -14,3 +14,4 @@ scripts/devtools-rules.md text eol=lf
 
 # tmux config for the browser terminal; read by tmux inside the container.
 scripts/tmux.conf text eol=lf
+scripts/terminal-keybar.html text eol=lf

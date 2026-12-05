@@ -1,0 +1,77 @@
+<!-- Injected into ttyd's page by gen-supervisor-terminal.sh: an on-screen
+     key bar for touch devices (Esc, Tab, Ctrl, arrows...). It sends keys by
+     dispatching KeyboardEvents at xterm.js's hidden textarea, so it doesn't
+     depend on ttyd internals beyond that element existing. -->
+<style>
+#kb{display:none;position:fixed;left:0;right:0;bottom:0;height:44px;z-index:99999;
+  background:#1f2430;border-top:1px solid #333b4d;overflow-x:auto;white-space:nowrap;
+  -webkit-overflow-scrolling:touch;padding:4px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+#kb button{display:inline-block;min-width:44px;height:36px;margin:0 3px 0 0;padding:0 10px;
+  font:600 14px system-ui,sans-serif;color:#d8dee9;background:#2d3446;border:0;border-radius:6px;touch-action:manipulation}
+#kb button:active,#kb button.on{background:#5b7cfa;color:#fff}
+@media (pointer:coarse){#kb{display:block}}
+</style>
+<div id="kb"></div>
+<script>
+(function(){
+  var KEYS=[["Esc","Escape",27],["Tab","Tab",9],["S-Tab","Tab",9,"shift"],["Ctrl","ctrl"],["Alt","alt"],
+    ["↑","ArrowUp",38],["↓","ArrowDown",40],["←","ArrowLeft",37],["→","ArrowRight",39],
+    ["Enter","Enter",13],["^C","c",67,"ctrlc"],["^D","d",68,"ctrld"],["^R","r",82,"ctrlr"],["^L","l",76,"ctrll"],
+    ["PgUp","PageUp",33],["PgDn","PageDown",34],["Home","Home",36],["End","End",35],
+    ["/","/",191],["|","|",220],["~","~",192],["-","-",189]];
+  var kb=document.getElementById("kb"),ctrl=false,alt=false,ctrlBtn,altBtn;
+  function ta(){return document.querySelector(".xterm-helper-textarea");}
+  function fire(key,code,mods){
+    var t=ta();if(!t)return;
+    ["keydown","keyup"].forEach(function(type){
+      var e=new KeyboardEvent(type,{key:key,bubbles:true,cancelable:true,
+        ctrlKey:!!mods.ctrl,altKey:!!mods.alt,shiftKey:!!mods.shift});
+      try{Object.defineProperty(e,"keyCode",{get:function(){return code;}});
+          Object.defineProperty(e,"which",{get:function(){return code;}});}catch(_){}
+      t.dispatchEvent(e);
+    });
+    // Printable keys: xterm reads them from keypress/input, not keydown.
+    if(key.length===1&&!mods.ctrl&&!mods.alt){
+      t.value=key;t.dispatchEvent(new InputEvent("input",{data:key,inputType:"insertText",bubbles:true}));t.value="";
+    }
+  }
+  function setMod(name,on){
+    if(name==="ctrl"){ctrl=on;ctrlBtn.classList.toggle("on",on);}
+    else{alt=on;altBtn.classList.toggle("on",on);}
+  }
+  KEYS.forEach(function(k){
+    var b=document.createElement("button");b.type="button";b.textContent=k[0];
+    if(k[1]==="ctrl")ctrlBtn=b;if(k[1]==="alt")altBtn=b;
+    // pointerdown + preventDefault keeps focus (and the soft keyboard) in the terminal.
+    b.addEventListener("pointerdown",function(ev){
+      ev.preventDefault();
+      if(k[1]==="ctrl"){setMod("ctrl",!ctrl);return;}
+      if(k[1]==="alt"){setMod("alt",!alt);return;}
+      var m={ctrl:ctrl||(k[3]||"").indexOf("ctrl")===0,alt:alt,shift:k[3]==="shift"};
+      fire(k[1],k[2],m);
+      if(ctrl)setMod("ctrl",false);if(alt)setMod("alt",false);
+      var t=ta();if(t)t.focus();
+    });
+    kb.appendChild(b);
+  });
+  // Typing on the soft keyboard while Ctrl/Alt is armed applies to that one key.
+  document.addEventListener("keydown",function(ev){
+    if(!ev.isTrusted||(!ctrl&&!alt)||ev.key.length!==1||ev.ctrlKey||ev.altKey)return;
+    ev.preventDefault();ev.stopPropagation();
+    fire(ev.key,ev.key.toUpperCase().charCodeAt(0),{ctrl:ctrl,alt:alt,shift:false});
+    setMod("ctrl",false);setMod("alt",false);
+  },true);
+  // Keep the terminal clear of the bar (coarse pointers only) and refit it.
+  if(window.matchMedia("(pointer:coarse)").matches){
+    var st=document.createElement("style");
+    st.textContent="#terminal-container{height:calc(100% - 44px)!important}";
+    document.head.appendChild(st);
+    window.dispatchEvent(new Event("resize"));
+  }
+  if(!document.querySelector('meta[name="viewport"]')){
+    var mv=document.createElement("meta");mv.name="viewport";
+    mv.content="width=device-width,initial-scale=1,interactive-widget=resizes-content";
+    document.head.appendChild(mv);
+  }
+})();
+</script>
