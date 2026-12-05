@@ -43,9 +43,15 @@ fi
 # directly as dev (no su needed, since there's no longer a fixed command
 # that has to run as root first) and spawns terminal-attach.sh fresh per
 # connection.
+# Client-side xterm.js options (-t key=value). Readable font size on a phone,
+# deep scrollback for Claude Code output, and no "leave page?" prompt or
+# resize overlay getting in the way of touch use. Theme values are JSON.
+TTYD_CLIENT_OPTS="-t fontSize=15 -t scrollback=20000 -t cursorBlink=true -t disableLeaveAlert=true -t disableResizeOverlay=true -t titleFixed=claude-dev"
+TTYD_CLIENT_OPTS="$TTYD_CLIENT_OPTS -t rightClickSelectsWord=true -t macOptionIsMeta=true"
+
 cat > "$CONF" <<EOF
 [program:claude-terminal]
-command=/usr/local/bin/ttyd --url-arg --writable -p 7681 -c "dev:${WEB_TOKEN}" /opt/scripts/terminal-attach.sh
+command=/usr/local/bin/ttyd --url-arg --writable -p 7681 -c "dev:${WEB_TOKEN}" ${TTYD_CLIENT_OPTS} /opt/scripts/terminal-attach.sh
 directory=/workspace
 user=dev
 autostart=true
