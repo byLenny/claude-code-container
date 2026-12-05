@@ -198,6 +198,12 @@ password does and doesn't protect
 against](SETUP.md#browser-terminal-and-dashboard-username-and-what-the-password-doesnt-protect-against)
 before relying on it, especially on Docker Desktop.
 
+On phones and tablets the terminal page shows a key bar (Esc, Tab, Shift+Tab,
+sticky Ctrl/Alt, arrows, Enter, ^C/^D, PgUp/PgDn...) for driving `claude`, and
+tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles
+mouse mode if you'd rather select text). The bar is spliced into ttyd's page at
+startup; if that fails the stock page is used and the log says so.
+
 Leave `WEB_TOKEN` unset to disable it entirely — the dashboard then shows
 a note instead of the link (and becomes unauthenticated itself, since it
 has no login of its own), and `docker exec -it claude-dev sudo -u dev

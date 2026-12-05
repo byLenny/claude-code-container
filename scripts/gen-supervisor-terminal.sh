@@ -43,9 +43,48 @@ fi
 # directly as dev (no su needed, since there's no longer a fixed command
 # that has to run as root first) and spawns terminal-attach.sh fresh per
 # connection.
+# Client-side xterm.js options (-t key=value). Readable font size on a phone,
+# deep scrollback for Claude Code output, and no "leave page?" prompt or
+# resize overlay getting in the way of touch use. Theme values are JSON.
+TTYD_CLIENT_OPTS="-t fontSize=15 -t scrollback=20000 -t cursorBlink=true -t disableLeaveAlert=true -t disableResizeOverlay=true -t titleFixed=claude-dev"
+TTYD_CLIENT_OPTS="$TTYD_CLIENT_OPTS -t rightClickSelectsWord=true -t macOptionIsMeta=true"
+
+# Touch key bar: ttyd's page has no Esc/Tab/Ctrl/arrows on a phone, and
+# `-I` replaces the whole page. So grab ttyd's own page from a throwaway
+# loopback instance, splice scripts/terminal-keybar.html in before </body>,
+# and serve that. Any failure just falls back to the stock page.
+INDEX="$GENERATED_DIR/ttyd-index.html"
+INDEX_OPT=""
+rm -f "$INDEX"
+PROBE_PORT=17699
+/usr/local/bin/ttyd -i lo -p "$PROBE_PORT" /bin/true >/dev/null 2>&1 &
+PROBE_PID=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    curl -fs --compressed "http://127.0.0.1:${PROBE_PORT}/" -o "$INDEX.orig" 2>/dev/null && break
+    sleep 0.3
+done
+kill "$PROBE_PID" 2>/dev/null || true
+wait "$PROBE_PID" 2>/dev/null || true
+if [ -s "$INDEX.orig" ] && grep -q '</body>' "$INDEX.orig" && [ -f /opt/scripts/terminal-keybar.html ]; then
+    # python, not sed/awk: ttyd's page is likely one minified line, and the
+    # snippet is full of characters sed would need escaped.
+    python3 - "$INDEX.orig" /opt/scripts/terminal-keybar.html "$INDEX" <<'PY'
+import sys
+page = open(sys.argv[1], encoding="utf-8").read()
+snippet = open(sys.argv[2], encoding="utf-8").read()
+open(sys.argv[3], "w", encoding="utf-8").write(page.replace("</body>", snippet + "</body>", 1))
+PY
+    chmod 644 "$INDEX"
+    INDEX_OPT="-I $INDEX"
+    echo "    Touch key bar injected into the browser terminal page."
+else
+    echo "    Could not build the touch key bar page — using ttyd's stock page."
+fi
+rm -f "$INDEX.orig"
+
 cat > "$CONF" <<EOF
 [program:claude-terminal]
-command=/usr/local/bin/ttyd --url-arg --writable -p 7681 -c "dev:${WEB_TOKEN}" /opt/scripts/terminal-attach.sh
+command=/usr/local/bin/ttyd --url-arg --writable -p 7681 -c "dev:${WEB_TOKEN}" ${TTYD_CLIENT_OPTS} ${INDEX_OPT} /opt/scripts/terminal-attach.sh
 directory=/workspace
 user=dev
 autostart=true

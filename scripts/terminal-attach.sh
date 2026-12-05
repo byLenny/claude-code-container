@@ -23,4 +23,6 @@ if [ ! -d "$FOLDER" ]; then
     FOLDER=/workspace
 fi
 
-exec tmux new-session -A -s "$SESSION" -c "$FOLDER"
+# -f only matters when this call starts the tmux server; later sessions
+# share the already-running server and its settings.
+exec tmux -f /opt/scripts/tmux.conf new-session -A -s "$SESSION" -c "$FOLDER"

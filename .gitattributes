@@ -11,3 +11,7 @@ Dockerfile text eol=lf
 # Copied into the image and read by Claude Code sessions inside the Linux
 # container (see entrypoint.sh), so keep it LF like the scripts next to it.
 scripts/devtools-rules.md text eol=lf
+
+# tmux config for the browser terminal; read by tmux inside the container.
+scripts/tmux.conf text eol=lf
+scripts/terminal-keybar.html text eol=lf
