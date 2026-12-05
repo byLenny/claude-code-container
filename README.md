@@ -198,8 +198,10 @@ password does and doesn't protect
 against](SETUP.md#browser-terminal-and-dashboard-username-and-what-the-password-doesnt-protect-against)
 before relying on it, especially on Docker Desktop.
 
-On phones and tablets the terminal page shows a key bar (Esc, Tab, Shift+Tab,
-sticky Ctrl/Alt, arrows, Enter, ^C/^D, PgUp/PgDn...) for driving `claude`, and
+On phones and tablets the terminal page shows a key bar (grouped: Esc/Tab, sticky
+Ctrl/Alt, arrows, Enter/^C/^D, paging, symbols) plus a **Cmds** panel of common
+`claude` slash commands and a **Hist** panel of lines you've typed (kept only in that
+browser's localStorage; Clear history wipes it), and
 tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles
 mouse mode if you'd rather select text). The bar is spliced into ttyd's page at
 startup; if that fails the stock page is used and the log says so.

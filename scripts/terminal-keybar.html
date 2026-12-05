@@ -1,25 +1,62 @@
 <!-- Injected into ttyd's page by gen-supervisor-terminal.sh: an on-screen
-     key bar for touch devices (Esc, Tab, Ctrl, arrows...). It sends keys by
-     dispatching KeyboardEvents at xterm.js's hidden textarea, so it doesn't
-     depend on ttyd internals beyond that element existing. -->
+     key bar for touch devices (grouped keys, command list, input history).
+     Keys are sent by dispatching events at xterm.js's hidden textarea, so
+     it doesn't depend on ttyd internals beyond that element existing.
+     History is recorded from ttyd's WebSocket input and kept only in this
+     browser's localStorage. -->
 <style>
 #kb{display:none;position:fixed;left:0;right:0;bottom:0;height:44px;z-index:99999;
   background:#1f2430;border-top:1px solid #333b4d;overflow-x:auto;white-space:nowrap;
-  -webkit-overflow-scrolling:touch;padding:4px;box-sizing:border-box;user-select:none;-webkit-user-select:none}
-#kb button{display:inline-block;min-width:44px;height:36px;margin:0 3px 0 0;padding:0 10px;
+  -webkit-overflow-scrolling:touch;padding:4px;box-sizing:border-box;user-select:none;-webkit-user-select:none;
+  scrollbar-width:none}
+#kb::-webkit-scrollbar{display:none}
+#kb .g{display:inline-block;vertical-align:top;padding-right:6px;margin-right:6px;border-right:1px solid #3b4358}
+#kb .g:last-child{border-right:0;margin-right:0}
+#kb button,#kp button{display:inline-block;min-width:42px;height:36px;margin:0 3px 0 0;padding:0 10px;
   font:600 14px system-ui,sans-serif;color:#d8dee9;background:#2d3446;border:0;border-radius:6px;touch-action:manipulation}
-#kb button:active,#kb button.on{background:#5b7cfa;color:#fff}
-@media (pointer:coarse){#kb{display:block}}
+#kb .g:last-child button{margin-right:0}
+#kb button.acc{background:#3b4a7a}
+#kb button:active,#kb button.on,#kp button:active{background:#5b7cfa;color:#fff}
+#kp{display:none;position:fixed;left:0;right:0;bottom:44px;max-height:45vh;overflow-y:auto;z-index:99998;
+  background:#181c26;border-top:1px solid #333b4d;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch}
+#kp .h{font:600 11px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7d8aa5;margin:6px 2px 4px}
+#kp .top{display:flex;align-items:center;gap:8px;color:#9aa5b1;font:13px system-ui,sans-serif;margin-bottom:4px}
+#kp .top label{margin-left:auto}
+#kp button{height:34px;margin:0 4px 6px 0;font-weight:500;font-family:ui-monospace,Menlo,monospace;font-size:13px;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kp button.tab{font-family:system-ui,sans-serif;font-weight:600}
+#kp button.tab.on{background:#5b7cfa;color:#fff}
+#kp .hist{display:block;width:100%;text-align:left;margin-right:0}
+@media (pointer:coarse){#kb{display:block}
+  #terminal-container{height:calc(100% - 44px)!important}}
+/* Hide xterm's scrollbar: its reserved width left a visible gap on the right. */
+.xterm-viewport{scrollbar-width:none!important}
+.xterm-viewport::-webkit-scrollbar{display:none!important;width:0!important}
+#terminal-container{padding:0!important}
 </style>
+<div id="kp"></div>
 <div id="kb"></div>
 <script>
 (function(){
-  var KEYS=[["Esc","Escape",27],["Tab","Tab",9],["S-Tab","Tab",9,"shift"],["Ctrl","ctrl"],["Alt","alt"],
-    ["↑","ArrowUp",38],["↓","ArrowDown",40],["←","ArrowLeft",37],["→","ArrowRight",39],
-    ["Enter","Enter",13],["^C","c",67,"ctrlc"],["^D","d",68,"ctrld"],["^R","r",82,"ctrlr"],["^L","l",76,"ctrll"],
-    ["PgUp","PageUp",33],["PgDn","PageDown",34],["Home","Home",36],["End","End",35],
-    ["/","/",191],["|","|",220],["~","~",192],["-","-",189]];
-  var kb=document.getElementById("kb"),ctrl=false,alt=false,ctrlBtn,altBtn;
+  var GROUPS=[
+    [["Cmds","@cmds","acc"],["Hist","@hist","acc"]],
+    [["Esc","Escape",27],["Tab","Tab",9],["S-Tab","Tab",9,"shift"]],
+    [["Ctrl","@ctrl"],["Alt","@alt"]],
+    [["←","ArrowLeft",37],["↓","ArrowDown",40],["↑","ArrowUp",38],["→","ArrowRight",39]],
+    [["Enter","Enter",13],["^C","c",67,"ctrl"],["^D","d",68,"ctrl"],["^R","r",82,"ctrl"],["^L","l",76,"ctrl"]],
+    [["PgUp","PageUp",33],["PgDn","PageDown",34],["Home","Home",36],["End","End",35]],
+    [["/","/",191],["!","!",49],["@","@",50],["|","|",220],["~","~",192],["-","-",189]]
+  ];
+  // [text, run?]. run=true also presses Enter; others wait for an argument.
+  var CMDS=[
+    ["Claude — session",[["/help",1],["/clear",1],["/compact",1],["/resume",1],["/rewind",1],["/status",1],["/cost",1],["/context",1],["/usage",1],["/exit",1]]],
+    ["Claude — setup",[["/model",1],["/config",1],["/permissions",1],["/mcp",1],["/agents",1],["/memory",1],["/init",1],["/login",1],["/doctor",1]]],
+    ["Claude — work",[["/review",1],["/security-review",1],["/simplify",1],["/code-review ",0],["/loop ",0]]],
+    ["Prompt helpers",[["@",0],["!",0],["#",0]]],
+    ["Shell",[["claude",1],["claude -c",1],["claude -r",1],["clear",1],["ls -la",1],["git status",1],["git diff",1],["git log --oneline -10",1],["exit",1]]]
+  ];
+  var kb=document.getElementById("kb"),kp=document.getElementById("kp");
+  var ctrl=false,alt=false,ctrlBtn,altBtn,mode="";
   function ta(){return document.querySelector(".xterm-helper-textarea");}
   function fire(key,code,mods){
     var t=ta();if(!t)return;
@@ -30,29 +67,36 @@
           Object.defineProperty(e,"which",{get:function(){return code;}});}catch(_){}
       t.dispatchEvent(e);
     });
-    // Printable keys: xterm reads them from keypress/input, not keydown.
-    if(key.length===1&&!mods.ctrl&&!mods.alt){
-      t.value=key;t.dispatchEvent(new InputEvent("input",{data:key,inputType:"insertText",bubbles:true}));t.value="";
-    }
+    if(key.length===1&&!mods.ctrl&&!mods.alt)typeText(key);
+  }
+  function typeText(s){
+    var t=ta();if(!t)return;
+    t.value=s;t.dispatchEvent(new InputEvent("input",{data:s,inputType:"insertText",bubbles:true}));t.value="";
   }
   function setMod(name,on){
     if(name==="ctrl"){ctrl=on;ctrlBtn.classList.toggle("on",on);}
     else{alt=on;altBtn.classList.toggle("on",on);}
   }
-  KEYS.forEach(function(k){
-    var b=document.createElement("button");b.type="button";b.textContent=k[0];
-    if(k[1]==="ctrl")ctrlBtn=b;if(k[1]==="alt")altBtn=b;
+  function press(b,fn){
     // pointerdown + preventDefault keeps focus (and the soft keyboard) in the terminal.
-    b.addEventListener("pointerdown",function(ev){
-      ev.preventDefault();
-      if(k[1]==="ctrl"){setMod("ctrl",!ctrl);return;}
-      if(k[1]==="alt"){setMod("alt",!alt);return;}
-      var m={ctrl:ctrl||(k[3]||"").indexOf("ctrl")===0,alt:alt,shift:k[3]==="shift"};
-      fire(k[1],k[2],m);
-      if(ctrl)setMod("ctrl",false);if(alt)setMod("alt",false);
-      var t=ta();if(t)t.focus();
+    b.addEventListener("pointerdown",function(ev){ev.preventDefault();fn();});
+  }
+  GROUPS.forEach(function(g){
+    var d=document.createElement("div");d.className="g";
+    g.forEach(function(k){
+      var b=document.createElement("button");b.type="button";b.textContent=k[0];
+      if(k[2]==="acc")b.className="acc";
+      if(k[1]==="@ctrl")ctrlBtn=b;if(k[1]==="@alt")altBtn=b;
+      press(b,function(){
+        if(k[1]==="@ctrl"){setMod("ctrl",!ctrl);return;}
+        if(k[1]==="@alt"){setMod("alt",!alt);return;}
+        if(k[1]==="@cmds"||k[1]==="@hist"){panel(k[1]==="@cmds"?"cmds":"hist");return;}
+        fire(k[1],k[2],{ctrl:ctrl||k[3]==="ctrl",alt:alt,shift:k[3]==="shift"});
+        if(ctrl)setMod("ctrl",false);if(alt)setMod("alt",false);
+      });
+      d.appendChild(b);
     });
-    kb.appendChild(b);
+    kb.appendChild(d);
   });
   // Typing on the soft keyboard while Ctrl/Alt is armed applies to that one key.
   document.addEventListener("keydown",function(ev){
@@ -61,12 +105,78 @@
     fire(ev.key,ev.key.toUpperCase().charCodeAt(0),{ctrl:ctrl,alt:alt,shift:false});
     setMod("ctrl",false);setMod("alt",false);
   },true);
-  // Keep the terminal clear of the bar (coarse pointers only) and refit it.
+
+  // ---- command list + history panel ----
+  var HK="kbhist",autoEnter=localStorage.getItem("kbauto")!=="0";
+  function loadHist(){try{return JSON.parse(localStorage.getItem(HK))||[];}catch(_){return [];}}
+  function saveHist(h){try{localStorage.setItem(HK,JSON.stringify(h));}catch(_){}}
+  function insert(text,run){
+    typeText(text);
+    if(run&&autoEnter)fire("Enter",13,{});
+    var t=ta();if(t)t.focus();
+  }
+  function chip(parent,label,cls,fn){
+    var b=document.createElement("button");b.type="button";b.textContent=label;if(cls)b.className=cls;
+    press(b,fn);parent.appendChild(b);return b;
+  }
+  function panel(which){
+    if(mode===which){mode="";kp.style.display="none";return;}
+    mode=which;kp.innerHTML="";kp.style.display="block";
+    var top=document.createElement("div");top.className="top";kp.appendChild(top);
+    chip(top,"Commands",which==="cmds"?"tab on":"tab",function(){mode="";panel("cmds");});
+    chip(top,"History",which==="hist"?"tab on":"tab",function(){mode="";panel("hist");});
+    var lab=document.createElement("label");var cb=document.createElement("input");cb.type="checkbox";cb.checked=autoEnter;
+    cb.onchange=function(){autoEnter=cb.checked;localStorage.setItem("kbauto",autoEnter?"1":"0");};
+    lab.appendChild(cb);lab.appendChild(document.createTextNode(" Press Enter"));top.appendChild(lab);
+    if(which==="cmds"){
+      CMDS.forEach(function(sec){
+        var h=document.createElement("div");h.className="h";h.textContent=sec[0];kp.appendChild(h);
+        sec[1].forEach(function(c){chip(kp,c[0],"",function(){insert(c[0],c[1]);});});
+      });
+    }else{
+      var h=loadHist();
+      if(!h.length){var e=document.createElement("div");e.className="h";e.textContent="Nothing yet — lines you type show up here";kp.appendChild(e);}
+      h.forEach(function(line){chip(kp,line,"hist",function(){insert(line,0);});});
+      if(h.length)chip(kp,"Clear history","tab",function(){saveHist([]);mode="";panel("hist");});
+    }
+  }
+  // Record submitted lines from ttyd's WebSocket input frames ('0' + data).
+  var dec=new TextDecoder(),buf="";
+  function commit(){
+    var t=buf.trim();buf="";
+    if(t.length<2)return;
+    var h=loadHist().filter(function(x){return x!==t;});
+    h.unshift(t);saveHist(h.slice(0,60));
+  }
+  function feed(s){
+    for(var i=0;i<s.length;i++){
+      var c=s[i],n=s.charCodeAt(i);
+      if(c==="\x1b"){buf="";
+        if(s[i+1]==="["||s[i+1]==="O"){i++;while(i+1<s.length&&!/[@-~]/.test(s[i+1]))i++;i++;}
+        continue;}
+      if(c==="\r"||c==="\n"){commit();continue;}
+      if(n===127||n===8){buf=buf.slice(0,-1);continue;}
+      if(n===3||n===4||n===21){buf="";continue;}
+      if(n<32)continue;
+      buf+=c;
+    }
+  }
+  var origSend=WebSocket.prototype.send;
+  WebSocket.prototype.send=function(d){
+    try{
+      var s;
+      if(typeof d==="string")s=d;
+      else if(d instanceof ArrayBuffer)s=dec.decode(new Uint8Array(d));
+      else if(d&&d.buffer)s=dec.decode(new Uint8Array(d.buffer,d.byteOffset,d.byteLength));
+      if(s&&s.charAt(0)==="0")feed(s.slice(1));
+    }catch(_){}
+    return origSend.apply(this,arguments);
+  };
+
   if(window.matchMedia("(pointer:coarse)").matches){
-    var st=document.createElement("style");
-    st.textContent="#terminal-container{height:calc(100% - 44px)!important}";
-    document.head.appendChild(st);
+    // Refit once the CSS above has changed the container's size.
     window.dispatchEvent(new Event("resize"));
+    setTimeout(function(){window.dispatchEvent(new Event("resize"));},500);
   }
   if(!document.querySelector('meta[name="viewport"]')){
     var mv=document.createElement("meta");mv.name="viewport";
