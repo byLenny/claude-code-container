@@ -198,7 +198,7 @@ password does and doesn't protect
 against](SETUP.md#browser-terminal-and-dashboard-username-and-what-the-password-doesnt-protect-against)
 before relying on it, especially on Docker Desktop.
 
-On phones and tablets the terminal page shows a key bar (grouped: Esc/Tab, sticky
+On phones and tablets the terminal page shows a two-row key bar (symbols on their own bottom row; top row grouped: Esc/Tab, sticky
 Ctrl/Alt, arrows, Enter/^C/^D, paging, symbols — swipe up on a symbol key for its alternate, e.g. `/` → `\`; swipe sideways on tmux's bottom status line to change tab) plus a **Cmds** panel of common
 `claude` slash commands and a **Hist** panel of lines you've typed (kept only in that
 browser's localStorage; Clear history wipes it), plus **Copy** / **Paste**: Copy opens a

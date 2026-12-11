@@ -5,11 +5,14 @@
      History is recorded from ttyd's WebSocket input and kept only in this
      browser's localStorage. -->
 <style>
-#kb{display:none;position:fixed;left:0;right:0;bottom:0;height:44px;z-index:99999;
-  background:#1f2430;border-top:1px solid #333b4d;overflow-x:auto;white-space:nowrap;
-  -webkit-overflow-scrolling:touch;padding:4px;box-sizing:border-box;user-select:none;-webkit-user-select:none;
+#kb{display:none;position:fixed;left:0;right:0;bottom:0;height:84px;z-index:99999;
+  background:#1f2430;border-top:1px solid #333b4d;overflow:hidden;
+  padding:3px 4px;box-sizing:border-box;user-select:none;-webkit-user-select:none;
   scrollbar-width:none}
 #kb::-webkit-scrollbar{display:none}
+#kb .r{height:36px;margin-bottom:4px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#kb .r:last-child{margin-bottom:0}
+#kb .r::-webkit-scrollbar{display:none}
 #kb .g{display:inline-block;vertical-align:top;padding-right:6px;margin-right:6px;border-right:1px solid #3b4358}
 #kb .g:last-child{border-right:0;margin-right:0}
 #kb button,#kp button{display:inline-block;min-width:42px;height:36px;margin:0 3px 0 0;padding:0 10px;
@@ -19,7 +22,7 @@
 #kb button.sw::after{content:attr(data-alt);position:absolute;top:1px;right:3px;font:600 9px system-ui,sans-serif;color:#7d8aa5}
 #kb button.acc{background:#3b4a7a}
 #kb button:active,#kb button.on,#kp button:active{background:#5b7cfa;color:#fff}
-#kp{display:none;position:fixed;left:0;right:0;bottom:44px;max-height:45vh;overflow-y:auto;z-index:99998;
+#kp{display:none;position:fixed;left:0;right:0;bottom:84px;max-height:45vh;overflow-y:auto;z-index:99998;
   background:#181c26;border-top:1px solid #333b4d;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch}
 #kp .h{font:600 11px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7d8aa5;margin:6px 2px 4px}
 #kp .top{display:flex;align-items:center;gap:8px;color:#9aa5b1;font:13px system-ui,sans-serif;margin-bottom:4px}
@@ -39,7 +42,7 @@
   user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 #cs textarea{white-space:pre-wrap;font-size:16px}
 @media (pointer:coarse){#kb{display:block}
-  #terminal-container{height:calc(100% - 44px)!important}}
+  #terminal-container{height:calc(100% - 84px)!important}}
 /* Hide xterm's scrollbar: its reserved width left a visible gap on the right. */
 .xterm-viewport{scrollbar-width:none!important}
 .xterm-viewport::-webkit-scrollbar{display:none!important;width:0!important}
@@ -116,7 +119,10 @@
       if(y0-ev.clientY>18)send(k[4][0],k[4][1]);else send(k[1],k[2]);
     });
   }
-  GROUPS.forEach(function(g){
+  // Two rows: controls on top, symbols (last group) below. Each row scrolls on its own.
+  var rows=[document.createElement("div"),document.createElement("div")];
+  rows.forEach(function(r){r.className="r";kb.appendChild(r);});
+  GROUPS.forEach(function(g,gi){
     var d=document.createElement("div");d.className="g";
     g.forEach(function(k){
       var b=document.createElement("button");b.type="button";b.textContent=k[0];
@@ -139,7 +145,7 @@
       });
       d.appendChild(b);
     });
-    kb.appendChild(d);
+    rows[gi===GROUPS.length-1?1:0].appendChild(d);
   });
   // Typing on the soft keyboard while Ctrl/Alt is armed applies to that one key.
   document.addEventListener("keydown",function(ev){
