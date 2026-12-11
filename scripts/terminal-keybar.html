@@ -15,6 +15,8 @@
 #kb button,#kp button{display:inline-block;min-width:42px;height:36px;margin:0 3px 0 0;padding:0 10px;
   font:600 14px system-ui,sans-serif;color:#d8dee9;background:#2d3446;border:0;border-radius:6px;touch-action:manipulation}
 #kb .g:last-child button{margin-right:0}
+#kb button.sw{position:relative;touch-action:pan-x}
+#kb button.sw::after{content:attr(data-alt);position:absolute;top:1px;right:3px;font:600 9px system-ui,sans-serif;color:#7d8aa5}
 #kb button.acc{background:#3b4a7a}
 #kb button:active,#kb button.on,#kp button:active{background:#5b7cfa;color:#fff}
 #kp{display:none;position:fixed;left:0;right:0;bottom:44px;max-height:45vh;overflow-y:auto;z-index:99998;
@@ -57,7 +59,9 @@
     [["←","ArrowLeft",37],["↓","ArrowDown",40],["↑","ArrowUp",38],["→","ArrowRight",39]],
     [["Enter","Enter",13],["^C","c",67,"ctrl"],["^D","d",68,"ctrl"],["^R","r",82,"ctrl"],["^L","l",76,"ctrl"]],
     [["PgUp","PageUp",33],["PgDn","PageDown",34],["Home","Home",36],["End","End",35]],
-    [["/","/",191],["!","!",49],["@","@",50],["|","|",220],["~","~",192],["-","-",189]]
+    // 5th item: key sent on swipe-up (key, keyCode)
+    [["/","/",191,0,["\\",220]],["!","!",49,0,["$",52]],["@","@",50,0,["#",51]],["|","|",220,0,["&",55]],["~","~",192,0,["`",192]],["-","-",189,0,["_",189]],
+     [".",".",190,0,[",",188]],[":",":",186,0,[";",186]],["\"","\"",222,0,["'",222]],["=","=",187,0,["+",187]],["*","*",56,0,["%",53]],["(","(",57,0,[")",48]],["[","[",219,0,["]",221]],["{","{",219,0,["}",221]],["<","<",188,0,[">",190]],["?","?",191,0,["^",54]]]
   ];
   // [text, run?]. run=true also presses Enter; others wait for an argument.
   var CMDS=[
@@ -79,7 +83,6 @@
           Object.defineProperty(e,"which",{get:function(){return code;}});}catch(_){}
       t.dispatchEvent(e);
     });
-    if(key.length===1&&!mods.ctrl&&!mods.alt)typeText(key);
   }
   function typeText(s){
     var t=ta();if(!t)return;
@@ -98,13 +101,29 @@
     // pointerdown + preventDefault keeps focus (and the soft keyboard) in the terminal.
     b.addEventListener("pointerdown",function(ev){ev.preventDefault();fn();});
   }
+  // Tap sends the key; swiping up on it sends the alternate (shown as a small hint).
+  function swipeKey(b,k){
+    var y0=0,down=false;
+    b.setAttribute("data-alt",k[4][0]);b.classList.add("sw");
+    function send(key,code){
+      fire(key,code,{ctrl:ctrl,alt:alt,shift:false});
+      if(ctrl)setMod("ctrl",false);if(alt)setMod("alt",false);
+    }
+    b.addEventListener("pointerdown",function(ev){ev.preventDefault();y0=ev.clientY;down=true;});
+    b.addEventListener("pointercancel",function(){down=false;});
+    b.addEventListener("pointerup",function(ev){
+      if(!down)return;down=false;
+      if(y0-ev.clientY>18)send(k[4][0],k[4][1]);else send(k[1],k[2]);
+    });
+  }
   GROUPS.forEach(function(g){
     var d=document.createElement("div");d.className="g";
     g.forEach(function(k){
       var b=document.createElement("button");b.type="button";b.textContent=k[0];
       if(k[2]==="acc")b.className="acc";
       if(k[1]==="@ctrl")ctrlBtn=b;if(k[1]==="@alt")altBtn=b;
-      press(b,function(){
+      if(k[4])swipeKey(b,k);
+      else press(b,function(){
         if(k[1]==="@ctrl"){setMod("ctrl",!ctrl);return;}
         if(k[1]==="@alt"){setMod("alt",!alt);return;}
         if(k[1]==="@copy"){copySheet();return;}
@@ -216,6 +235,9 @@
         clipWrite(l,function(ok){flash(sp,ok,"last 40 lines");});}],
       ["Close",closeSheet]
     ];
+    if(navigator.share)btns.splice(3,0,["Share",function(b,sp){
+      var sel=String(window.getSelection()||"")||pre.textContent;
+      navigator.share({text:sel}).catch(function(){});}]);
     sheet(note||"Long-press to select text",pre,btns);
     pre.scrollTop=pre.scrollHeight;
   }
@@ -278,9 +300,9 @@
   // the app (tmux, mouse on) asked for mouse tracking, else scroll xterm's
   // own scrollback. In tmux this enters copy mode and scrolls its history.
   (function touchScroll(n){
-    var box=document.getElementById("terminal-container"),t=window.term;
+    var box=document.getElementById("terminal-container"),t=window.term,lastX=0;
     if(!box||!t){if(n<100)setTimeout(function(){touchScroll(n+1);},200);return;}
-    var y0=0,acc=0,moved=false,x0=0;
+    var y0=0,acc=0,moved=false,x0=0,sx=0,sy=0,inStatus=false,hswipe=false;
     box.style.touchAction="none";
     function rowPx(){return Math.max(8,box.clientHeight/Math.max(1,t.rows));}
     function wheel(up,col,row){
@@ -291,10 +313,20 @@
     box.addEventListener("touchstart",function(e){
       if(e.touches.length!==1)return;
       y0=e.touches[0].clientY;x0=e.touches[0].clientX;acc=0;moved=false;
+      sx=x0;sy=y0;hswipe=false;
+      // tmux's status line is the terminal's last row: swipe sideways there to change tab.
+      var r=box.getBoundingClientRect();
+      inStatus=y0>r.top+box.clientHeight-rowPx()*1.5;
+    },{passive:true});
+    box.addEventListener("touchend",function(){
+      if(hswipe){var dx=lastX-sx;tmuxKey(dx<0?"n":"p");}
+      hswipe=false;inStatus=false;
     },{passive:true});
     box.addEventListener("touchmove",function(e){
       if(e.touches.length!==1)return;
-      var y=e.touches[0].clientY,dy=y-y0;y0=y;acc+=dy;
+      var y=e.touches[0].clientY,dy=y-y0;y0=y;lastX=e.touches[0].clientX;
+      if(inStatus&&(hswipe||(Math.abs(lastX-sx)>30&&Math.abs(lastX-sx)>Math.abs(y-sy)))){hswipe=true;moved=true;e.preventDefault();return;}
+      acc+=dy;
       if(!moved&&Math.abs(acc)<10)return;
       moved=true;e.preventDefault();
       var step=rowPx()*2;
