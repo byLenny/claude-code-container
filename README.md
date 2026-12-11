@@ -198,11 +198,16 @@ password does and doesn't protect
 against](SETUP.md#browser-terminal-and-dashboard-username-and-what-the-password-doesnt-protect-against)
 before relying on it, especially on Docker Desktop.
 
-On phones and tablets the terminal page shows a key bar (grouped: Esc/Tab, sticky
-Ctrl/Alt, arrows, Enter/^C/^D, paging, symbols) plus a **Cmds** panel of common
+On phones and tablets the terminal page shows a two-row key bar (symbols on their own bottom row; top row grouped: Esc/Tab, sticky
+Ctrl/Alt, arrows, Enter/^C/^D, paging, symbols — swipe up on a symbol key for its alternate, e.g. `/` → `\`; swipe sideways on tmux's bottom status line to change tab) plus a **Cmds** panel of common
 `claude` slash commands and a **Hist** panel of lines you've typed (kept only in that
-browser's localStorage; Clear history wipes it), and
-tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles
+browser's localStorage; Clear history wipes it), plus **Copy** / **Paste**: Copy opens a
+full-screen text sheet you can long-press to select natively (buttons copy the selection, the
+whole screen or the last 40 lines), Paste sends your clipboard to the terminal (bracketed-paste
+aware; falls back to a paste box if the browser blocks clipboard reads). **Last out** copies just the last shell command's output (prefix+`y`; found via the `user@host:path$` prompt, scrollback included). **+Tab / ‹Tab / Tab› / ✕Tab** create, switch and close tmux windows (tabs); tapping a tab in tmux's bottom status bar also switches. OSC 52 from tmux/claude
+`/copy` is written to the clipboard too. The bar also keeps the hidden input empty so soft
+keyboards don't re-send the whole line per keystroke. And
+swipe-to-scroll (turned into wheel events, which put tmux in copy mode; press `q` or scroll to the bottom to leave) and tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles
 mouse mode if you'd rather select text). The bar is spliced into ttyd's page at
 startup; if that fails the stock page is used and the log says so.
 

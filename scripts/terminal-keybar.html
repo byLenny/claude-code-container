@@ -5,19 +5,24 @@
      History is recorded from ttyd's WebSocket input and kept only in this
      browser's localStorage. -->
 <style>
-#kb{display:none;position:fixed;left:0;right:0;bottom:0;height:44px;z-index:99999;
-  background:#1f2430;border-top:1px solid #333b4d;overflow-x:auto;white-space:nowrap;
-  -webkit-overflow-scrolling:touch;padding:4px;box-sizing:border-box;user-select:none;-webkit-user-select:none;
+#kb{display:none;position:fixed;left:0;right:0;bottom:0;height:84px;z-index:99999;
+  background:#1f2430;border-top:1px solid #333b4d;overflow:hidden;
+  padding:3px 4px;box-sizing:border-box;user-select:none;-webkit-user-select:none;
   scrollbar-width:none}
 #kb::-webkit-scrollbar{display:none}
+#kb .r{height:36px;margin-bottom:4px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#kb .r:last-child{margin-bottom:0}
+#kb .r::-webkit-scrollbar{display:none}
 #kb .g{display:inline-block;vertical-align:top;padding-right:6px;margin-right:6px;border-right:1px solid #3b4358}
 #kb .g:last-child{border-right:0;margin-right:0}
 #kb button,#kp button{display:inline-block;min-width:42px;height:36px;margin:0 3px 0 0;padding:0 10px;
   font:600 14px system-ui,sans-serif;color:#d8dee9;background:#2d3446;border:0;border-radius:6px;touch-action:manipulation}
 #kb .g:last-child button{margin-right:0}
+#kb button.sw{position:relative;touch-action:pan-x}
+#kb button.sw::after{content:attr(data-alt);position:absolute;top:1px;right:3px;font:600 9px system-ui,sans-serif;color:#7d8aa5}
 #kb button.acc{background:#3b4a7a}
 #kb button:active,#kb button.on,#kp button:active{background:#5b7cfa;color:#fff}
-#kp{display:none;position:fixed;left:0;right:0;bottom:44px;max-height:45vh;overflow-y:auto;z-index:99998;
+#kp{display:none;position:fixed;left:0;right:0;bottom:84px;max-height:45vh;overflow-y:auto;z-index:99998;
   background:#181c26;border-top:1px solid #333b4d;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch}
 #kp .h{font:600 11px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7d8aa5;margin:6px 2px 4px}
 #kp .top{display:flex;align-items:center;gap:8px;color:#9aa5b1;font:13px system-ui,sans-serif;margin-bottom:4px}
@@ -27,8 +32,17 @@
 #kp button.tab{font-family:system-ui,sans-serif;font-weight:600}
 #kp button.tab.on{background:#5b7cfa;color:#fff}
 #kp .hist{display:block;width:100%;text-align:left;margin-right:0}
+#cs{display:none;position:fixed;inset:0;z-index:100000;background:#11141c;flex-direction:column;color:#d8dee9;font:14px system-ui,sans-serif}
+#cs .bar{display:flex;gap:6px;align-items:center;padding:6px;background:#1f2430;border-bottom:1px solid #333b4d;flex-wrap:wrap}
+#cs .bar span{flex:1;min-width:120px;font-size:12px;color:#9aa5b1}
+#cs button{height:36px;padding:0 12px;font:600 14px system-ui,sans-serif;color:#d8dee9;background:#2d3446;border:0;border-radius:6px;touch-action:manipulation}
+#cs button.pri{background:#5b7cfa;color:#fff}
+#cs pre,#cs textarea{flex:1;margin:0;padding:8px;overflow:auto;box-sizing:border-box;width:100%;border:0;outline:0;resize:none;
+  background:#11141c;color:#d8dee9;font:12px/1.35 ui-monospace,Menlo,monospace;white-space:pre;
+  user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#cs textarea{white-space:pre-wrap;font-size:16px}
 @media (pointer:coarse){#kb{display:block}
-  #terminal-container{height:calc(100% - 44px)!important}}
+  #terminal-container{height:calc(100% - 84px)!important}}
 /* Hide xterm's scrollbar: its reserved width left a visible gap on the right. */
 .xterm-viewport{scrollbar-width:none!important}
 .xterm-viewport::-webkit-scrollbar{display:none!important;width:0!important}
@@ -36,16 +50,21 @@
 </style>
 <div id="kp"></div>
 <div id="kb"></div>
+<div id="cs"></div>
 <script>
 (function(){
   var GROUPS=[
     [["Cmds","@cmds","acc"],["Hist","@hist","acc"]],
+    [["Copy","@copy","acc"],["Last out","@last","acc"],["Paste","@paste","acc"]],
+    [["+Tab","@tabnew","acc"],["\u2039Tab","@tabprev","acc"],["Tab\u203a","@tabnext","acc"],["\u2715Tab","@tabclose","acc"]],
     [["Esc","Escape",27],["Tab","Tab",9],["S-Tab","Tab",9,"shift"]],
     [["Ctrl","@ctrl"],["Alt","@alt"]],
     [["←","ArrowLeft",37],["↓","ArrowDown",40],["↑","ArrowUp",38],["→","ArrowRight",39]],
     [["Enter","Enter",13],["^C","c",67,"ctrl"],["^D","d",68,"ctrl"],["^R","r",82,"ctrl"],["^L","l",76,"ctrl"]],
     [["PgUp","PageUp",33],["PgDn","PageDown",34],["Home","Home",36],["End","End",35]],
-    [["/","/",191],["!","!",49],["@","@",50],["|","|",220],["~","~",192],["-","-",189]]
+    // 5th item: key sent on swipe-up (key, keyCode)
+    [["/","/",191,0,["\\",220]],["!","!",49,0,["$",52]],["@","@",50,0,["#",51]],["|","|",220,0,["&",55]],["~","~",192,0,["`",192]],["-","-",189,0,["_",189]],
+     [".",".",190,0,[",",188]],[":",":",186,0,[";",186]],["\"","\"",222,0,["'",222]],["=","=",187,0,["+",187]],["*","*",56,0,["%",53]],["(","(",57,0,[")",48]],["[","[",219,0,["]",221]],["{","{",219,0,["}",221]],["<","<",188,0,[">",190]],["?","?",191,0,["^",54]]]
   ];
   // [text, run?]. run=true also presses Enter; others wait for an argument.
   var CMDS=[
@@ -67,11 +86,15 @@
           Object.defineProperty(e,"which",{get:function(){return code;}});}catch(_){}
       t.dispatchEvent(e);
     });
-    if(key.length===1&&!mods.ctrl&&!mods.alt)typeText(key);
   }
   function typeText(s){
     var t=ta();if(!t)return;
     t.value=s;t.dispatchEvent(new InputEvent("input",{data:s,inputType:"insertText",bubbles:true}));t.value="";
+  }
+  // tmux prefix (Ctrl-B) then a key: tabs are tmux windows (see the status bar).
+  function tmuxKey(k){
+    fire("b",66,{ctrl:true});
+    setTimeout(function(){typeText(k);},40);
   }
   function setMod(name,on){
     if(name==="ctrl"){ctrl=on;ctrlBtn.classList.toggle("on",on);}
@@ -81,22 +104,48 @@
     // pointerdown + preventDefault keeps focus (and the soft keyboard) in the terminal.
     b.addEventListener("pointerdown",function(ev){ev.preventDefault();fn();});
   }
-  GROUPS.forEach(function(g){
+  // Tap sends the key; swiping up on it sends the alternate (shown as a small hint).
+  function swipeKey(b,k){
+    var y0=0,down=false;
+    b.setAttribute("data-alt",k[4][0]);b.classList.add("sw");
+    function send(key,code){
+      fire(key,code,{ctrl:ctrl,alt:alt,shift:false});
+      if(ctrl)setMod("ctrl",false);if(alt)setMod("alt",false);
+    }
+    b.addEventListener("pointerdown",function(ev){ev.preventDefault();y0=ev.clientY;down=true;});
+    b.addEventListener("pointercancel",function(){down=false;});
+    b.addEventListener("pointerup",function(ev){
+      if(!down)return;down=false;
+      if(y0-ev.clientY>18)send(k[4][0],k[4][1]);else send(k[1],k[2]);
+    });
+  }
+  // Two rows: controls on top, symbols (last group) below. Each row scrolls on its own.
+  var rows=[document.createElement("div"),document.createElement("div")];
+  rows.forEach(function(r){r.className="r";kb.appendChild(r);});
+  GROUPS.forEach(function(g,gi){
     var d=document.createElement("div");d.className="g";
     g.forEach(function(k){
       var b=document.createElement("button");b.type="button";b.textContent=k[0];
       if(k[2]==="acc")b.className="acc";
       if(k[1]==="@ctrl")ctrlBtn=b;if(k[1]==="@alt")altBtn=b;
-      press(b,function(){
+      if(k[4])swipeKey(b,k);
+      else press(b,function(){
         if(k[1]==="@ctrl"){setMod("ctrl",!ctrl);return;}
         if(k[1]==="@alt"){setMod("alt",!alt);return;}
+        if(k[1]==="@copy"){copySheet();return;}
+        if(k[1]==="@last"){tmuxKey("y");return;}
+        if(k[1]==="@tabnew"){tmuxKey("c");return;}
+        if(k[1]==="@tabprev"){tmuxKey("p");return;}
+        if(k[1]==="@tabnext"){tmuxKey("n");return;}
+        if(k[1]==="@tabclose"){if(confirm("Close this tab (tmux window)?")){tmuxKey("&");setTimeout(function(){typeText("y");},150);}return;}
+        if(k[1]==="@paste"){doPaste();return;}
         if(k[1]==="@cmds"||k[1]==="@hist"){panel(k[1]==="@cmds"?"cmds":"hist");return;}
         fire(k[1],k[2],{ctrl:ctrl||k[3]==="ctrl",alt:alt,shift:k[3]==="shift"});
         if(ctrl)setMod("ctrl",false);if(alt)setMod("alt",false);
       });
       d.appendChild(b);
     });
-    kb.appendChild(d);
+    rows[gi===GROUPS.length-1?1:0].appendChild(d);
   });
   // Typing on the soft keyboard while Ctrl/Alt is armed applies to that one key.
   document.addEventListener("keydown",function(ev){
@@ -140,6 +189,162 @@
       if(h.length)chip(kp,"Clear history","tab",function(){saveHist([]);mode="";panel("hist");});
     }
   }
+
+  // ---- copy / paste (phone-friendly) ----
+  // xterm.js has no touch selection, and tmux mouse mode eats drags, so
+  // "Copy" opens a full-screen sheet holding the terminal's text as plain
+  // DOM: long-press selects natively (with the OS handles), and the
+  // buttons copy the selection, the whole screen, or the last N lines.
+  var cs=document.getElementById("cs");
+  function bufText(maxLines){
+    var t=window.term;if(!t)return "";
+    var b=t.buffer.active,out=[],from=0;
+    if(maxLines)from=Math.max(0,b.length-maxLines);
+    for(var i=from;i<b.length;i++){var l=b.getLine(i);if(l)out.push([l.translateToString(true),l.isWrapped]);}
+    var text="";
+    out.forEach(function(r,i){text+=(i&&!r[1]?"\n":"")+r[0];});  // re-join soft-wrapped lines
+    return text.replace(/\s+$/,"");
+  }
+  function clipWrite(text,done){
+    function legacy(){
+      var a=document.createElement("textarea");a.value=text;a.style.cssText="position:fixed;opacity:0;top:0";
+      document.body.appendChild(a);a.focus();a.select();a.setSelectionRange(0,text.length);
+      var ok=false;try{ok=document.execCommand("copy");}catch(_){}
+      a.remove();done(ok);
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(function(){done(true);},legacy);
+    else legacy();
+  }
+  function closeSheet(){cs.style.display="none";cs.innerHTML="";var t=ta();if(t)t.focus();}
+  function sheet(title,bodyEl,buttons){
+    cs.innerHTML="";cs.style.display="flex";
+    var bar=document.createElement("div");bar.className="bar";cs.appendChild(bar);
+    var sp=document.createElement("span");sp.textContent=title;bar.appendChild(sp);
+    buttons.forEach(function(d){
+      var b=document.createElement("button");b.type="button";b.textContent=d[0];if(d[2])b.className="pri";
+      b.addEventListener("click",function(){d[1](b,sp);});bar.appendChild(b);
+    });
+    cs.appendChild(bodyEl);return sp;
+  }
+  function copySheet(text,note){
+    var pre=document.createElement("pre");pre.textContent=text!=null?text:bufText();
+    function flash(sp,ok,what){sp.textContent=ok?"Copied "+what:"Copy blocked — long-press the text and choose Copy";}
+    var btns=[
+      ["Copy selection",function(b,sp){
+        var sel=String(window.getSelection()||"")||(window.term?window.term.getSelection():"");
+        if(!sel){sp.textContent="Nothing selected — long-press a word first";return;}
+        clipWrite(sel,function(ok){flash(sp,ok,"selection");});},1],
+      ["Copy all",function(b,sp){clipWrite(pre.textContent,function(ok){flash(sp,ok,"all");});}],
+      ["Last 40",function(b,sp){
+        var l=pre.textContent.split("\n").slice(-40).join("\n");
+        clipWrite(l,function(ok){flash(sp,ok,"last 40 lines");});}],
+      ["Close",closeSheet]
+    ];
+    if(navigator.share)btns.splice(3,0,["Share",function(b,sp){
+      var sel=String(window.getSelection()||"")||pre.textContent;
+      navigator.share({text:sel}).catch(function(){});}]);
+    sheet(note||"Long-press to select text",pre,btns);
+    pre.scrollTop=pre.scrollHeight;
+  }
+  function pasteText(text){
+    var t=window.term;if(!t||!text)return;
+    t.paste(text);  // honours bracketed-paste mode, so multi-line paste into claude is safe
+    var x=ta();if(x)x.focus();
+  }
+  function doPaste(){
+    function manual(){
+      var area=document.createElement("textarea");
+      area.placeholder="Long-press here and choose Paste, then tap Send";
+      area.setAttribute("autocapitalize","off");area.setAttribute("autocorrect","off");area.spellcheck=false;
+      sheet("Paste into terminal",area,[
+        ["Send",function(){var v=area.value;closeSheet();pasteText(v);},1],
+        ["Close",closeSheet]]);
+      area.focus();
+    }
+    if(navigator.clipboard&&navigator.clipboard.readText)
+      navigator.clipboard.readText().then(function(v){if(v)pasteText(v);else manual();},manual);
+    else manual();
+  }
+  // OSC 52 (tmux copy-mode, claude's /copy): write the payload to the clipboard.
+  // Browsers may refuse outside a tap; then show it in the copy sheet instead.
+  (function hookOsc(n){
+    var t=window.term;
+    if(!t||!t.parser){if(n<100)setTimeout(function(){hookOsc(n+1);},200);return;}
+    t.parser.registerOscHandler(52,function(data){
+      var i=data.indexOf(";"),b64=data.slice(i+1);
+      if(!b64||b64==="?")return true;
+      var text;try{text=new TextDecoder().decode(Uint8Array.from(atob(b64),function(c){return c.charCodeAt(0);}));}catch(_){return true;}
+      clipWrite(text,function(ok){if(!ok)copySheet(text,"Tap Copy all to copy");});
+      return true;
+    });
+  })(0);
+  // Soft keyboards (Gboard etc.) keep the whole word/line in xterm's hidden
+  // textarea; xterm then re-sends all of it on every keystroke ("typing
+  // pastes the whole command"). Keep that textarea empty between inputs,
+  // and turn off the autocorrect/composition features that cause it.
+  (function fixIme(n){
+    var t=ta();
+    if(!t){if(n<100)setTimeout(function(){fixIme(n+1);},200);return;}
+    ["autocorrect","autocapitalize","autocomplete"].forEach(function(a){t.setAttribute(a,"off");});
+    t.setAttribute("spellcheck","false");t.setAttribute("enterkeyhint","enter");
+    var comp=false,timer=0;
+    function clearSoon(){
+      clearTimeout(timer);
+      // Later than xterm's own setTimeout(0) readers, and never mid-composition.
+      timer=setTimeout(function(){if(!comp&&t.value)t.value="";},30);
+    }
+    t.addEventListener("compositionstart",function(){comp=true;clearTimeout(timer);});
+    t.addEventListener("compositionend",function(){comp=false;clearSoon();});
+    t.addEventListener("input",clearSoon);
+  })(0);
+
+
+  // ---- touch scrolling ----
+  // xterm.js ignores one-finger swipes, so nothing scrolls on a phone.
+  // Turn vertical swipes into wheel events: sent as mouse-wheel reports when
+  // the app (tmux, mouse on) asked for mouse tracking, else scroll xterm's
+  // own scrollback. In tmux this enters copy mode and scrolls its history.
+  (function touchScroll(n){
+    var box=document.getElementById("terminal-container"),t=window.term,lastX=0;
+    if(!box||!t){if(n<100)setTimeout(function(){touchScroll(n+1);},200);return;}
+    var y0=0,acc=0,moved=false,x0=0,sx=0,sy=0,inStatus=false,hswipe=false;
+    box.style.touchAction="none";
+    function rowPx(){return Math.max(8,box.clientHeight/Math.max(1,t.rows));}
+    function wheel(up,col,row){
+      if(t.modes&&t.modes.mouseTrackingMode&&t.modes.mouseTrackingMode!=="none")
+        t.input("\x1b[<"+(up?64:65)+";"+col+";"+row+"M",true);
+      else t.scrollLines(up?-3:3);
+    }
+    box.addEventListener("touchstart",function(e){
+      if(e.touches.length!==1)return;
+      y0=e.touches[0].clientY;x0=e.touches[0].clientX;acc=0;moved=false;
+      sx=x0;sy=y0;hswipe=false;
+      // tmux's status line is the terminal's last row: swipe sideways there to change tab.
+      var r=box.getBoundingClientRect();
+      inStatus=y0>r.top+box.clientHeight-rowPx()*1.5;
+    },{passive:true});
+    box.addEventListener("touchend",function(){
+      if(hswipe){var dx=lastX-sx;tmuxKey(dx<0?"n":"p");}
+      hswipe=false;inStatus=false;
+    },{passive:true});
+    box.addEventListener("touchmove",function(e){
+      if(e.touches.length!==1)return;
+      var y=e.touches[0].clientY,dy=y-y0;y0=y;lastX=e.touches[0].clientX;
+      if(inStatus&&(hswipe||(Math.abs(lastX-sx)>30&&Math.abs(lastX-sx)>Math.abs(y-sy)))){hswipe=true;moved=true;e.preventDefault();return;}
+      acc+=dy;
+      if(!moved&&Math.abs(acc)<10)return;
+      moved=true;e.preventDefault();
+      var step=rowPx()*2;
+      var col=Math.max(1,Math.min(t.cols,Math.ceil(x0/(box.clientWidth/t.cols)))),
+          row=Math.max(1,Math.min(t.rows,Math.ceil(y/rowPx())));
+      while(acc>=step){wheel(true,col,row);acc-=step;}    // finger down = older output
+      while(acc<=-step){wheel(false,col,row);acc+=step;}
+    },{passive:false});
+    // A swipe must not also count as a tap that pops the soft keyboard.
+    box.addEventListener("click",function(e){if(moved){e.stopPropagation();e.preventDefault();moved=false;}},true);
+  })(0);
+
   // Record submitted lines from ttyd's WebSocket input frames ('0' + data).
   var dec=new TextDecoder(),buf="";
   function commit(){
