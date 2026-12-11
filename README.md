@@ -201,7 +201,12 @@ before relying on it, especially on Docker Desktop.
 On phones and tablets the terminal page shows a key bar (grouped: Esc/Tab, sticky
 Ctrl/Alt, arrows, Enter/^C/^D, paging, symbols) plus a **Cmds** panel of common
 `claude` slash commands and a **Hist** panel of lines you've typed (kept only in that
-browser's localStorage; Clear history wipes it), and
+browser's localStorage; Clear history wipes it), plus **Copy** / **Paste**: Copy opens a
+full-screen text sheet you can long-press to select natively (buttons copy the selection, the
+whole screen or the last 40 lines), Paste sends your clipboard to the terminal (bracketed-paste
+aware; falls back to a paste box if the browser blocks clipboard reads). OSC 52 from tmux/claude
+`/copy` is written to the clipboard too. The bar also keeps the hidden input empty so soft
+keyboards don't re-send the whole line per keystroke. And
 tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles
 mouse mode if you'd rather select text). The bar is spliced into ttyd's page at
 startup; if that fails the stock page is used and the log says so.
