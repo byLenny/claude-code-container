@@ -204,7 +204,7 @@ Ctrl/Alt, arrows, Enter/^C/^D, paging, symbols) plus a **Cmds** panel of common
 browser's localStorage; Clear history wipes it), plus **Copy** / **Paste**: Copy opens a
 full-screen text sheet you can long-press to select natively (buttons copy the selection, the
 whole screen or the last 40 lines), Paste sends your clipboard to the terminal (bracketed-paste
-aware; falls back to a paste box if the browser blocks clipboard reads). OSC 52 from tmux/claude
+aware; falls back to a paste box if the browser blocks clipboard reads). **Last out** copies just the last shell command's output (prefix+`y`; found via the `user@host:path$` prompt, scrollback included). **+Tab / ‹Tab / Tab› / ✕Tab** create, switch and close tmux windows (tabs); tapping a tab in tmux's bottom status bar also switches. OSC 52 from tmux/claude
 `/copy` is written to the clipboard too. The bar also keeps the hidden input empty so soft
 keyboards don't re-send the whole line per keystroke. And
 tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles

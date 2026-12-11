@@ -50,7 +50,8 @@
 (function(){
   var GROUPS=[
     [["Cmds","@cmds","acc"],["Hist","@hist","acc"]],
-    [["Copy","@copy","acc"],["Paste","@paste","acc"]],
+    [["Copy","@copy","acc"],["Last out","@last","acc"],["Paste","@paste","acc"]],
+    [["+Tab","@tabnew","acc"],["\u2039Tab","@tabprev","acc"],["Tab\u203a","@tabnext","acc"],["\u2715Tab","@tabclose","acc"]],
     [["Esc","Escape",27],["Tab","Tab",9],["S-Tab","Tab",9,"shift"]],
     [["Ctrl","@ctrl"],["Alt","@alt"]],
     [["←","ArrowLeft",37],["↓","ArrowDown",40],["↑","ArrowUp",38],["→","ArrowRight",39]],
@@ -84,6 +85,11 @@
     var t=ta();if(!t)return;
     t.value=s;t.dispatchEvent(new InputEvent("input",{data:s,inputType:"insertText",bubbles:true}));t.value="";
   }
+  // tmux prefix (Ctrl-B) then a key: tabs are tmux windows (see the status bar).
+  function tmuxKey(k){
+    fire("b",66,{ctrl:true});
+    setTimeout(function(){typeText(k);},40);
+  }
   function setMod(name,on){
     if(name==="ctrl"){ctrl=on;ctrlBtn.classList.toggle("on",on);}
     else{alt=on;altBtn.classList.toggle("on",on);}
@@ -102,6 +108,11 @@
         if(k[1]==="@ctrl"){setMod("ctrl",!ctrl);return;}
         if(k[1]==="@alt"){setMod("alt",!alt);return;}
         if(k[1]==="@copy"){copySheet();return;}
+        if(k[1]==="@last"){tmuxKey("y");return;}
+        if(k[1]==="@tabnew"){tmuxKey("c");return;}
+        if(k[1]==="@tabprev"){tmuxKey("p");return;}
+        if(k[1]==="@tabnext"){tmuxKey("n");return;}
+        if(k[1]==="@tabclose"){if(confirm("Close this tab (tmux window)?")){tmuxKey("&");setTimeout(function(){typeText("y");},150);}return;}
         if(k[1]==="@paste"){doPaste();return;}
         if(k[1]==="@cmds"||k[1]==="@hist"){panel(k[1]==="@cmds"?"cmds":"hist");return;}
         fire(k[1],k[2],{ctrl:ctrl||k[3]==="ctrl",alt:alt,shift:k[3]==="shift"});
