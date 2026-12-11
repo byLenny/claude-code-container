@@ -207,7 +207,7 @@ whole screen or the last 40 lines), Paste sends your clipboard to the terminal (
 aware; falls back to a paste box if the browser blocks clipboard reads). **Last out** copies just the last shell command's output (prefix+`y`; found via the `user@host:path$` prompt, scrollback included). **+Tab / ‹Tab / Tab› / ✕Tab** create, switch and close tmux windows (tabs); tapping a tab in tmux's bottom status bar also switches. OSC 52 from tmux/claude
 `/copy` is written to the clipboard too. The bar also keeps the hidden input empty so soft
 keyboards don't re-send the whole line per keystroke. And
-tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles
+swipe-to-scroll (turned into wheel events, which put tmux in copy mode; press `q` or scroll to the bottom to leave) and tmux is set up for touch scrolling (`scripts/tmux.conf`; `prefix`+`m` toggles
 mouse mode if you'd rather select text). The bar is spliced into ttyd's page at
 startup; if that fails the stock page is used and the log says so.
 

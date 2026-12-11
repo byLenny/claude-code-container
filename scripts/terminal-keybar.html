@@ -271,6 +271,42 @@
     t.addEventListener("input",clearSoon);
   })(0);
 
+
+  // ---- touch scrolling ----
+  // xterm.js ignores one-finger swipes, so nothing scrolls on a phone.
+  // Turn vertical swipes into wheel events: sent as mouse-wheel reports when
+  // the app (tmux, mouse on) asked for mouse tracking, else scroll xterm's
+  // own scrollback. In tmux this enters copy mode and scrolls its history.
+  (function touchScroll(n){
+    var box=document.getElementById("terminal-container"),t=window.term;
+    if(!box||!t){if(n<100)setTimeout(function(){touchScroll(n+1);},200);return;}
+    var y0=0,acc=0,moved=false,x0=0;
+    box.style.touchAction="none";
+    function rowPx(){return Math.max(8,box.clientHeight/Math.max(1,t.rows));}
+    function wheel(up,col,row){
+      if(t.modes&&t.modes.mouseTrackingMode&&t.modes.mouseTrackingMode!=="none")
+        t.input("\x1b[<"+(up?64:65)+";"+col+";"+row+"M",true);
+      else t.scrollLines(up?-3:3);
+    }
+    box.addEventListener("touchstart",function(e){
+      if(e.touches.length!==1)return;
+      y0=e.touches[0].clientY;x0=e.touches[0].clientX;acc=0;moved=false;
+    },{passive:true});
+    box.addEventListener("touchmove",function(e){
+      if(e.touches.length!==1)return;
+      var y=e.touches[0].clientY,dy=y-y0;y0=y;acc+=dy;
+      if(!moved&&Math.abs(acc)<10)return;
+      moved=true;e.preventDefault();
+      var step=rowPx()*2;
+      var col=Math.max(1,Math.min(t.cols,Math.ceil(x0/(box.clientWidth/t.cols)))),
+          row=Math.max(1,Math.min(t.rows,Math.ceil(y/rowPx())));
+      while(acc>=step){wheel(true,col,row);acc-=step;}    // finger down = older output
+      while(acc<=-step){wheel(false,col,row);acc+=step;}
+    },{passive:false});
+    // A swipe must not also count as a tap that pops the soft keyboard.
+    box.addEventListener("click",function(e){if(moved){e.stopPropagation();e.preventDefault();moved=false;}},true);
+  })(0);
+
   // Record submitted lines from ttyd's WebSocket input frames ('0' + data).
   var dec=new TextDecoder(),buf="";
   function commit(){
