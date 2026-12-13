@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>claude-dev</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/shell.css">
+</head>
+<body class="shell" data-terminal="{{ 1 if terminal_enabled else 0 }}">
+  <header id="tabbar">
+    <button id="menu" type="button" class="quiet" aria-label="Menu" aria-expanded="false">&#9776;</button>
+    <div id="tabs" role="tablist" aria-label="Open tabs"></div>
+    <div class="plus-wrap">
+      <button id="plus" type="button" class="quiet" aria-label="New tab" aria-haspopup="true">&#65291;</button>
+      <div id="plus-menu" hidden></div>
+    </div>
+    <button id="dock" type="button" hidden>&#8690; Dock back</button>
+  </header>
+
+  <div id="body">
+    <aside id="rail" aria-label="Navigation"></aside>
+    <div id="backdrop"></div>
+    <div id="panels">
+      <section class="tabpanel" id="p-dashboard" data-id="dashboard" role="tabpanel">
+        <main class="wrap" id="live">
+{% include "dashboard.html" %}
+        </main>
+      </section>
+    </div>
+  </div>
+
+  <script src="/static/panels.js"></script>
+  <script src="/static/shell.js"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@ import shutil
 import time
 from pathlib import Path
 
-from flask import Blueprint, abort, jsonify, render_template, request, send_file
+from flask import Blueprint, abort, jsonify, redirect, request, send_file
 from werkzeug.utils import secure_filename
 
 WORKSPACE = Path("/workspace")
@@ -65,7 +65,7 @@ def is_text(path: Path) -> bool:
 
 @bp.route("/")
 def page():
-    return render_template("files.html")
+    return redirect("/?open=files")
 
 
 @bp.route("/api/list")

@@ -166,13 +166,27 @@ protected as the `127.0.0.1` binding actually is (see SETUP.md's notes on
 that binding for the Docker Desktop caveat), so setting a token is worth
 doing even if you don't plan to use the terminal itself.
 
-### File manager
+### One page, many tabs
 
-The dashboard's **Files** link (`/files/`) is a file manager and text editor for
-`/workspace`: upload files (button or drag-and-drop, up to 2 GB per request), download,
-create, rename/move and delete files and folders, and edit text files in the browser
-(Ctrl/Cmd+S saves; files over 2 MB or binary ones are download-only). It sits behind the
-same `WEB_TOKEN` login as the rest of the dashboard and can't leave `/workspace`.
+The dashboard is a single page. Its first tab is the dashboard itself; everything else you
+open becomes a tab next to it, and the left rail (a ☰ drawer on a phone) lists what you can open:
+
+- **Terminals** — each tmux session opens in a tab (`＋ New terminal…` creates one, and the
+  ⌨ button next to a repo starts one in that repo). Closing the tab leaves the session running.
+- **Files** — browse `/workspace`, upload (button or drag-and-drop), download, create,
+  rename/move and delete. Clicking a file opens it in an **editor tab** with syntax
+  highlighting (Ctrl/Cmd+S saves; CRLF files stay CRLF; files over 2 MB or binary ones are
+  download-only).
+
+Any tab's ⇱ button pops it out into its own browser window (`?pop=…`), and **Dock back**
+there returns it to the main page. Open tabs are remembered per browser. Tabs can be dragged to
+reorder; middle-click closes one.
+
+The terminal is served through the dashboard under `/term/` (so a single port is enough behind
+Caddy/Tailscale); the old direct `:7681` address keeps working. Everything sits behind the same
+`WEB_TOKEN` login and can't leave `/workspace`. The editor is CodeMirror, vendored as
+`webui/static/vendor/codemirror.js`; rebuild it with `npm install && npm run build` in
+`webui/cm-src/`.
 
 ## Browser terminal
 

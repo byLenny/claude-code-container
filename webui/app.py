@@ -51,12 +51,14 @@ from pathlib import Path
 import board
 import files
 import qrcode
-from flask import Flask, Response, redirect, render_template, request, url_for
+import term
+from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
 
 app = Flask(__name__)
 # Uploads through the file manager (/files); raise if you move bigger things.
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024**3
 app.register_blueprint(files.bp)
+term.init(app)
 
 
 @app.before_request
@@ -412,8 +414,7 @@ def resolve_session_folder(raw: str) -> str:
     return str(candidate) if candidate.is_dir() else str(WORKSPACE)
 
 
-@app.route("/")
-def index():
+def dashboard_context() -> dict:
     sessions = []
     terminal_server = None
     for proc in get_supervisor_processes():
@@ -439,20 +440,43 @@ def index():
         )
     sessions.sort(key=lambda s: s["repo"])
     terminal_enabled = bool(os.environ.get("WEB_TOKEN"))
-    return render_template(
-        "index.html",
-        sessions=sessions,
-        terminal_server=terminal_server,
-        terminal_enabled=terminal_enabled,
-        terminal_sessions=list_tmux_sessions() if terminal_enabled else [],
-        repo_names=list_workspace_repos(),
-        board=board_view(),
-        environment=environment_info(),
-        egress=egress_status(),
-        egress_allowlist=read_egress_allowlist(),
-        egress_denied=recent_egress_denials(),
-        version=running_version(),
-        agent_config=agent_config_status(),
+    return {
+        "sessions": sessions,
+        "terminal_server": terminal_server,
+        "terminal_enabled": terminal_enabled,
+        "terminal_sessions": list_tmux_sessions() if terminal_enabled else [],
+        "repo_names": list_workspace_repos(),
+        "board": board_view(),
+        "environment": environment_info(),
+        "egress": egress_status(),
+        "egress_allowlist": read_egress_allowlist(),
+        "egress_denied": recent_egress_denials(),
+        "version": running_version(),
+        "agent_config": agent_config_status(),
+    }
+
+
+@app.route("/")
+def index():
+    """The single-page shell: tabs, rail, and the dashboard as its first tab.
+    Terminals, files and editors open as further tabs (static/shell.js)."""
+    return render_template("shell.html", **dashboard_context())
+
+
+@app.route("/dashboard")
+def dashboard_fragment():
+    """Just the dashboard tab's content, for the shell's 15s refresh."""
+    return render_template("dashboard.html", **dashboard_context())
+
+
+@app.route("/api/shell")
+def shell_state():
+    """Navigation rail data: terminal sessions and repos to open as tabs."""
+    enabled = bool(os.environ.get("WEB_TOKEN"))
+    return jsonify(
+        terminal_enabled=enabled,
+        terminals=[t["name"] for t in list_tmux_sessions()] if enabled else [],
+        repos=list_workspace_repos(),
     )
 
 
