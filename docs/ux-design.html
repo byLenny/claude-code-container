@@ -1,0 +1,147 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>claude-dev — product / UX design (draft)</title>
+<style>
+body{margin:0 auto;max-width:1100px;padding:24px;background:#f3f3f1;color:#222;font:14px/1.5 system-ui,sans-serif}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:42px 0 6px;border-top:2px solid #222;padding-top:14px}h3{font-size:14px;margin:18px 0 4px}
+p,li{max-width:84ch}.sub{color:#555;margin:0 0 14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:#fff;border:1.5px solid #333;border-radius:6px;padding:10px 12px}.card h3{margin-top:0}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:8px 0 14px}
+.step{background:#fff;border:1.5px solid #333;border-radius:6px;padding:6px 9px;font-size:13px;max-width:200px}
+.step.new{background:#e5f3df;border-color:#3a7d2a}.step.pain{background:#fde4e0;border-color:#b3382a}
+.arrow{align-self:center;font-weight:700}
+.legend span{display:inline-block;padding:1px 8px;border:1.5px solid #333;border-radius:4px;margin-right:6px;font-size:12px}
+.wf{background:#fff;border:2px solid #333;border-radius:6px;font:12px/1.35 ui-monospace,Menlo,monospace;overflow:hidden}
+.row{display:flex}.col{display:flex;flex-direction:column}
+.tabs{display:flex;background:#e4e4e0;border-bottom:2px solid #333;gap:2px;padding:4px 4px 0}
+.tab{padding:5px 10px;border:1.5px solid #333;border-bottom:0;border-radius:6px 6px 0 0;background:#d2d2cc;white-space:nowrap}.tab.on{background:#fff;font-weight:700}
+.side{width:150px;border-right:2px solid #333;padding:8px;background:#fafaf8;flex:none}.side div{padding:2px 6px;border-radius:4px}.side .sel{background:#ffe9b8}.side b{display:block;margin:8px 0 3px;color:#666;font-size:11px;text-transform:uppercase}
+.main{flex:1;padding:10px;min-width:0}
+.box{border:1.5px solid #333;border-radius:4px;padding:6px 8px;margin:5px 0}.dash{border-style:dashed;color:#666}
+.alert{border:2px solid #b3382a;background:#fde4e0;border-radius:4px;padding:6px 8px;margin:5px 0}
+.ok{border:1.5px solid #3a7d2a;background:#e5f3df;border-radius:4px;padding:6px 8px;margin:5px 0}
+.btn{display:inline-block;border:1.5px solid #333;border-radius:4px;padding:0 7px;margin-right:4px;background:#f6f6f3}.btn.p{background:#ffd78a}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.phone{width:270px;flex:none}.pair{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.note{background:#fff7d6;border:1.5px dashed #a80;padding:8px 11px;margin:10px 0;border-radius:4px}
+table{border-collapse:collapse;background:#fff}td,th{border:1.5px solid #333;padding:5px 9px;text-align:left;vertical-align:top;font-size:13px}th{background:#e4e4e0}
+</style></head><body>
+<h1>claude-dev — product / UX design</h1>
+<p class="sub">Draft for review. Not built. It builds on the tabbed single-page UI that just merged and asks: <i>what should this service help one person do, and how should it be organised around that?</i></p>
+
+<h2>1. Who and what for</h2>
+<div class="cols">
+ <div class="card"><h3>The user</h3><p>One owner running a personal dev box (home server / VPS), mostly driven from a <b>phone</b> (Claude app + this dashboard), sometimes from a laptop. Technical, but doesn't want to SSH in for routine things.</p></div>
+ <div class="card"><h3>Jobs to be done</h3><ol><li>Get a repo ready for Claude and connect to it from my phone.</li><li>Keep sessions alive and know when one needs me.</li><li>Hand Claude work and come back to a result I can review.</li><li>Unblock Claude (trust prompt, blocked host, missing tool) without a terminal.</li><li>Look at / fix files and run a command when needed.</li><li>Keep the box itself healthy (updates, tools, network).</li></ol></div>
+ <div class="card"><h3>Success looks like</h3><ul><li>Opening the dashboard answers “does anything need me?” in one glance.</li><li>Every routine task is doable from the browser on a phone: no <code>docker exec</code>.</li><li>A repo is one place, not five sections.</li></ul></div>
+</div>
+
+<h2>2. What's awkward today</h2>
+<p class="sub">Observed from the current build; each is a design target.</p>
+<table><tr><th>Observation</th><th>Why it hurts</th></tr>
+<tr><td><b>Organised by inventory</b> (Repos · Terminals · Board · Network · System), not by what I'm trying to do.</td><td>One repo's stuff is spread over four sections; I hunt across the page.</td></tr>
+<tr><td><b>Things needing me are scattered:</b> “Needs approval” pill on a repo card, blocked hosts under Network, queued packages (manual mode) nowhere, “update available” only inside System, failed board tasks in a column.</td><td>Easy to miss; the push notification says “needs input” but not <i>where</i>.</td></tr>
+<tr><td><b>Setup still needs a terminal:</b> cloning a repo, <code>approve-repo</code>, <code>rescan-repos</code>.</td><td>The mobile-first promise breaks at the first step.</td></tr>
+<tr><td><b>Two worlds for sessions:</b> Claude sessions live in claude.ai / the app; terminals live in tabs here. Nothing connects them.</td><td>“What's running on this repo?” has no single answer.</td></tr>
+<tr><td><b>Board results are a dead end:</b> a finished task shows a branch name; reviewing means going to a terminal.</td><td>The “come back to a result” loop isn't closed.</td></tr>
+<tr><td><b>No history.</b> Restarts, failures, denied hosts, installs vanish.</td><td>Hard to answer “what happened while I was away?”</td></tr></table>
+
+<h2>3. Proposed information architecture</h2>
+<p>Make the <b>repo</b> the central object and add a <b>Home</b> that surfaces attention and recent activity. Inventory sections move under Settings.</p>
+<div class="cols">
+ <div class="card"><h3>Today</h3><pre style="margin:0">Dashboard
+ ├ Repositories
+ ├ Terminal sessions
+ ├ Agent board
+ ├ Network allowlist
+ └ System (env, update, agent config)
++ Files, Terminals as tabs</pre></div>
+ <div class="card" style="border-color:#3a7d2a"><h3>Proposed</h3><pre style="margin:0">Home        needs-you inbox + activity
+Repos       list → <b>Repo page</b>
+  └ Repo page: Claude · Terminals · Files ·
+               Board tasks · Worktrees · Git
+Board       all tasks, across repos
+Settings    Network · Tools · Notifications ·
+            Agent config · Updates · About
+(tabs for open terminals / files / editors
+ stay exactly as built)</pre></div>
+</div>
+
+<h2>4. Key flows</h2>
+<p class="legend"><span style="background:#e5f3df;border-color:#3a7d2a">new / changed</span><span style="background:#fde4e0;border-color:#b3382a">needs a terminal today</span></p>
+
+<h3>A. First run: get a repo ready and connect my phone</h3>
+<div class="flow"><div class="step pain">Open terminal, <code>clone-repo owner/repo</code></div><span class="arrow">→</span><div class="step pain"><code>approve-repo name</code></div><span class="arrow">→</span><div class="step">Dashboard: open QR</div></div>
+<div class="flow"><div class="step new">Repos ▸ “＋ Add repo”: paste <code>owner/repo</code> or pick from my GitHub list</div><span class="arrow">→</span><div class="step new">Progress inline (clone → start server)</div><span class="arrow">→</span><div class="step new">“Trust this workspace?” card with an <b>Approve</b> button (runs the approval in a terminal tab for me)</div><span class="arrow">→</span><div class="step new">Repo page shows QR + “Open in Claude”</div></div>
+
+<h3>B. Something needs me (the common mobile moment)</h3>
+<div class="flow"><div class="step">Push: “claude-dev needs input”</div><span class="arrow">→</span><div class="step new">Tap opens <b>Home</b> with the item on top</div><span class="arrow">→</span><div class="step new">One-tap resolution on the card: Approve repo · Allow host · Install tool · Retry task · Update</div><span class="arrow">→</span><div class="step new">Item moves to Activity (“you allowed registry.foo.io”)</div></div>
+
+<h3>C. Delegate and review a board task</h3>
+<div class="flow"><div class="step">Repo page ▸ “Queue task”</div><span class="arrow">→</span><div class="step">Runs headless in a worktree</div><span class="arrow">→</span><div class="step">Push: “done”</div><span class="arrow">→</span><div class="step pain">Today: terminal, <code>git diff</code></div></div>
+<div class="flow"><div class="step new">Task page: summary, <b>changed files</b>, diff viewer (read-only editor tab)</div><span class="arrow">→</span><div class="step new">Actions: <b>Open worktree</b> (Files tab) · <b>Terminal here</b> · <b>Keep branch</b> · <b>Discard</b> · <b>Follow up</b> (queue next prompt on same worktree)</div></div>
+
+<h3>D. “I just need to change a file / run something”</h3>
+<div class="flow"><div class="step new">Repo page ▸ Files or Terminal (opens as a tab, already scoped to the repo)</div><span class="arrow">→</span><div class="step">Edit, save, pop out if wanted</div></div>
+
+<h2>5. Wireframes</h2>
+
+<h3>Home — desktop</h3>
+<div class="wf col">
+ <div class="tabs"><span class="tab on">▦ Home</span><span class="tab">⌨ main ✕</span><span class="tab">✎ app.py ✕</span></div>
+ <div class="row" style="min-height:330px"><div class="side"><div class="sel">Home <b style="display:inline;color:#b3382a">3</b></div><div>Repos</div><div>Board</div><div>Settings</div><b>Open</b><div>⌨ main</div><div>✎ app.py</div></div>
+ <div class="main"><b>Needs you (3)</b>
+  <div class="alert"><b>my-app</b> — workspace not trusted <span class="btn p">Approve</span><span class="btn">Open terminal</span></div>
+  <div class="alert"><b>api</b> — blocked host <code>registry.foo.io</code> (5 attempts) <span class="btn p">Allow</span><span class="btn">Ignore</span></div>
+  <div class="alert"><b>Update available</b> 3 commits <span class="btn p">Update &amp; restart</span><span class="btn">View changes</span></div>
+  <br><b>Running now</b>
+  <div class="grid3"><div class="box">my-app<br>● Claude server<br>1 task running</div><div class="box">api<br>● Claude server<br>idle</div><div class="box dash">＋ Add repo</div></div>
+  <br><b>Activity</b>
+  <div class="box">09:40 task “fix flaky test” finished in my-app <span class="btn">Review</span><br>09:12 api server restarted · 08:55 installed ripgrep</div>
+ </div></div>
+</div>
+
+<h3>Repo page — desktop</h3>
+<div class="wf col">
+ <div class="tabs"><span class="tab">▦ Home</span><span class="tab on">my-app</span></div>
+ <div class="main"><b style="font-size:15px">my-app</b> &nbsp;● server running · branch <code>main</code> · 2 worktrees · clean
+  <div style="margin:8px 0"><span class="btn p">Open in Claude</span><span class="btn">QR</span><span class="btn">⌨ Terminal</span><span class="btn">🗀 Files</span><span class="btn">Restart</span><span class="btn">⋯</span></div>
+  <div class="grid3"><div class="box"><b>Board</b><br>▸ fix flaky test — running<br>▸ add README — queued<br><span class="btn">＋ Queue task</span></div>
+  <div class="box"><b>Terminals</b><br>⌨ my-app (attached)<br>⌨ tests<br><span class="btn">＋ New</span></div>
+  <div class="box"><b>Worktrees</b><br>board/ab12 · 3 files changed<br>board/cd34 · merged<br><span class="btn">Review</span></div></div>
+ </div>
+</div>
+
+<h3>Task review — desktop</h3>
+<div class="wf col"><div class="main"><b>fix flaky test</b> · my-app · board/ab12 · finished 09:40 · 3 files changed
+ <div class="box"><b>Summary</b> (Claude's final message)<br>Fixed the race in <code>test_sync.py</code> by …</div>
+ <div class="box"><b>Changes</b> &nbsp; M tests/test_sync.py (+14 −3) &nbsp; M src/sync.py (+2 −2) &nbsp; A tests/conftest.py &nbsp; <span class="btn">View diff ↗tab</span></div>
+ <span class="btn p">Keep branch</span><span class="btn">Open worktree</span><span class="btn">Terminal here</span><span class="btn">Follow up…</span><span class="btn">Discard</span>
+</div></div>
+
+<h3>Home — phone</h3>
+<div class="pair">
+ <div class="wf phone col"><div class="row" style="padding:6px;border-bottom:2px solid #333"><span>☰</span><b style="flex:1">&nbsp;Home</b><span class="btn">▣ 3</span></div><div style="padding:8px"><b>Needs you (3)</b><div class="alert">my-app: not trusted<br><span class="btn p">Approve</span></div><div class="alert">api: blocked host<br><span class="btn p">Allow</span><span class="btn">Ignore</span></div><div class="alert">Update available<br><span class="btn p">Update</span></div><b>Repos</b><div class="box">my-app ● · 1 running</div><div class="box">api ● · idle</div></div></div>
+ <div class="wf phone col"><div class="row" style="padding:6px;border-bottom:2px solid #333"><span>‹</span><b style="flex:1">&nbsp;my-app</b></div><div style="padding:8px"><span class="btn p" style="display:block;text-align:center;margin:0 0 6px">Open in Claude</span><div class="box">Board: 1 running, 1 queued ›</div><div class="box">Terminals: 2 ›</div><div class="box">Files ›</div><div class="box">Worktrees: 2 ›</div><div class="box">Server: running · Restart ›</div></div></div>
+</div>
+
+<h2>6. Principles</h2>
+<ol><li><b>Attention first.</b> Anything that blocks Claude or needs a decision appears on Home, with its fix attached.</li><li><b>Repo-centred.</b> Everything about a repo lives on its page; inventories are only the index.</li><li><b>No terminal for routine work.</b> If a task needs a terminal, the UI opens one for you, pre-filled.</li><li><b>Phone parity.</b> Every flow works one-handed on a phone; desktop adds density, not features.</li><li><b>Reversible &amp; explained.</b> Destructive actions confirm; every action leaves a line in Activity.</li></ol>
+
+<h2>7. Suggested order of work</h2>
+<table><tr><th>#</th><th>Slice</th><th>Why first</th><th>Size</th></tr>
+<tr><td>1</td><td><b>Home + “needs you” inbox</b> aggregating approvals, blocked hosts, failed tasks, pending packages, updates</td><td>Biggest daily win; mostly reads state we already have</td><td>M</td></tr>
+<tr><td>2</td><td><b>Repo page</b> (consolidates cards, terminals, files, board tasks, worktrees)</td><td>Fixes the scattered-repo problem; reuses existing panels</td><td>M</td></tr>
+<tr><td>3</td><td><b>Add repo from the UI</b> + in-UI approve</td><td>Removes the last routine terminal step</td><td>M</td></tr>
+<tr><td>4</td><td><b>Task review</b> (diff, keep/discard, follow-up)</td><td>Closes the delegate → review loop</td><td>M–L</td></tr>
+<tr><td>5</td><td><b>Activity log</b> (append-only events)</td><td>Answers “what happened while I was away”; feeds Home</td><td>S–M</td></tr>
+<tr><td>6</td><td><b>Settings</b> regroup (Network, Tools, Notifications, Updates)</td><td>Cleanup once the above exist</td><td>S</td></tr></table>
+
+<h2>8. Questions for you</h2>
+<div class="note">
+<b>1.</b> Do you recognise the “organised by inventory” problem, or is the current layout fine for how you actually use it? What do you open the dashboard for most?<br>
+<b>2.</b> Is the <b>Home / needs-you inbox</b> the right centre of gravity, or would you rather land on the repo list?<br>
+<b>3.</b> For adding repos from the UI: GitHub list via your <code>GH_TOKEN</code>, or just paste <code>owner/repo</code>?<br>
+<b>4.</b> Board review: do you want in-UI keep/discard (and later “create PR”), or is “open a terminal in the worktree” enough?<br>
+<b>5.</b> Anything missing from the jobs list (multiple users? several hosts? cost/usage visibility?).
+</div>
+</body></html>
