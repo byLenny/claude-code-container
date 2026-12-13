@@ -4,6 +4,8 @@
 #   (no flag)  Review what's been queued with add-package: lists each request
 #              with a short description, asks once, then installs it and moves
 #              it to the approved list. Needs a terminal.
+#   --auto     Non-interactive approve + install of everything queued. What
+#              add-package calls by default, so sessions don't wait on a human.
 #   --yes      Non-interactive: re-apply the already-APPROVED list only. This is
 #              what entrypoint.sh runs on every boot. It never approves, and
 #              never installs, anything still waiting in the pending list.
@@ -14,11 +16,13 @@ set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/packages-lib.sh"
 
 BOOT=0
+AUTO=0
 case "${1:-}" in
     "") ;;
     --yes) BOOT=1 ;;
+    --auto) AUTO=1 ;;
     *)
-        echo "Usage: install-packages [--yes]" >&2
+        echo "Usage: install-packages [--yes|--auto]" >&2
         exit 2
         ;;
 esac
@@ -170,7 +174,7 @@ if has_apt "${REQUESTED[@]}"; then
     sudo apt-get "${APT_OPTS[@]}" update -qq
 fi
 
-echo "Awaiting your review (queued with add-package):"
+echo "Queued with add-package:"
 echo ""
 for entry in "${REQUESTED[@]}"; do
     desc=$(entry_describe "$entry")
@@ -182,14 +186,18 @@ for entry in "${REQUESTED[@]}"; do
 done
 echo ""
 
-if [ ! -t 0 ]; then
+if [ "$AUTO" -eq 0 ] && [ ! -t 0 ]; then
     echo "Approving needs a terminal, so nothing was installed. Run 'install-packages'"
     echo "from the browser terminal or: docker exec -it claude-dev install-packages"
     exit 0
 fi
 
-echo "To approve only some, answer n, trim $PENDING_FILE, and rerun."
-read -rp "Install and approve these ${#REQUESTED[@]} package(s)? [y/N/d(iscard)] " confirm
+if [ "$AUTO" -eq 1 ]; then
+    confirm=y
+else
+    echo "To approve only some, answer n, trim $PENDING_FILE, and rerun."
+    read -rp "Install and approve these ${#REQUESTED[@]} package(s)? [y/N/d(iscard)] " confirm
+fi
 case "$confirm" in
     [Yy])
         mapfile -t TODO < <(not_installed "${REQUESTED[@]}")

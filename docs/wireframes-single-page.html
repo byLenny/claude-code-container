@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Single-page UI wireframes</title>
+<style>
+body{margin:0;background:#f3f3f1;color:#222;font:14px/1.45 system-ui,sans-serif;padding:24px;max-width:1100px;margin:auto}
+h1{font-size:22px}h2{font-size:16px;margin:36px 0 4px}p.n{margin:0 0 10px;color:#555;max-width:80ch}
+.wf{background:#fff;border:2px solid #333;border-radius:6px;font:12px/1.35 ui-monospace,Menlo,monospace;overflow:hidden}
+.row{display:flex}.col{display:flex;flex-direction:column}
+.tabs{display:flex;background:#e4e4e0;border-bottom:2px solid #333;gap:2px;padding:4px 4px 0;overflow:hidden}
+.tab{padding:5px 10px;border:1.5px solid #333;border-bottom:0;border-radius:6px 6px 0 0;background:#d2d2cc;white-space:nowrap}
+.tab.on{background:#fff;font-weight:700}.tab.pin{background:#cfd8e8}.tab i{font-style:normal;opacity:.55;margin-left:6px}
+.tab.plus{background:none;border-style:dashed}
+.side{width:170px;border-right:2px solid #333;padding:8px;background:#fafaf8;flex:none}
+.side b{display:block;margin:8px 0 3px;color:#666;font-size:11px;text-transform:uppercase}
+.side div{padding:2px 6px;border-radius:4px}.side .sel{background:#ffe9b8}
+.main{flex:1;padding:10px;min-width:0}
+.box{border:1.5px solid #333;border-radius:4px;padding:6px 8px;margin:4px 0}.dash{border-style:dashed;color:#666}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.btn{display:inline-block;border:1.5px solid #333;border-radius:4px;padding:1px 7px;margin-right:4px;background:#f6f6f3}
+.term{background:#222;color:#9fe;padding:8px;min-height:120px}.kb{background:#333;color:#ccc;padding:4px;margin-top:4px}
+.mobile{width:260px;flex:none}.pair{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.note{background:#fff7d6;border:1.5px dashed #a80;padding:6px 9px;margin:8px 0;border-radius:4px;font:13px/1.4 system-ui}
+.hl{background:#ffe9b8}
+</style></head><body>
+<h1>One-page workspace — wireframes (draft for review)</h1>
+<p class="n">Idea: the dashboard becomes an app shell. Everything you open becomes a <b>tab</b> in one page; any tab can be <b>popped out</b> into its own browser window and docked back. Nothing here is built yet.</p>
+
+<h2>1. Desktop shell</h2>
+<p class="n">Left rail = navigation + things to open. Tab strip = what's open. The pinned <b>Dashboard</b> tab holds today's page (repos, board, network, system).</p>
+<div class="wf col">
+ <div class="tabs"><span class="tab pin">▦ Dashboard</span><span class="tab on">⌨ main<i>⇱ ✕</i></span><span class="tab">⌨ api-fix<i>⇱ ✕</i></span><span class="tab">✎ app.py<i>⇱ ✕</i></span><span class="tab">🗀 Files<i>⇱ ✕</i></span><span class="tab plus">＋</span></div>
+ <div class="row" style="min-height:290px">
+  <div class="side"><b>Open</b><div class="sel">▦ Dashboard</div><div>⌨ Terminals ▸</div><div>🗀 Files</div><b>Terminals</b><div class="sel">main ●</div><div>api-fix ●</div><div>＋ new…</div><b>Repos</b><div>claude-code-container</div><div>my-app</div><div>＋ clone…</div><b>Board</b><div>2 running · 5 queued</div></div>
+  <div class="main"><div class="term">dev@claude-dev:/workspace/my-app$ claude<br>▌<br><br>(ttyd terminal for tmux session “main”, in an iframe)</div>
+   <div class="kb">[Esc][Tab][Ctrl][↑][↓] … touch key bar (existing)</div></div>
+ </div>
+</div>
+<div class="note"><b>⇱ ✕</b> on each tab = <b>pop out</b> (opens that tab alone in a new window) and close. Middle-click / ✕ closes. Drag to reorder. Open tabs are remembered across reloads (localStorage); terminals keep their tmux session either way.</div>
+
+<h2>2. Dashboard tab (existing content, unchanged)</h2>
+<p class="n">Repos, terminals list, board, network, system stay as sections inside one tab. Clicking a terminal row, “Open terminal” on a repo, or a file link opens a new tab instead of leaving the page.</p>
+<div class="wf col">
+ <div class="tabs"><span class="tab on pin">▦ Dashboard</span><span class="tab">⌨ main<i>✕</i></span></div>
+ <div class="row"><div class="side"><b>Open</b><div class="sel">▦ Dashboard</div><div>🗀 Files</div><b>Jump to</b><div>Repos</div><div>Terminals</div><div>Board</div><div>Network</div><div>System</div></div>
+ <div class="main"><div class="grid"><div class="box"><b>my-app</b> ● running<br><span class="btn">Open terminal ↗tab</span><span class="btn">Files</span><br><span class="btn">QR</span><span class="btn">Stop</span></div><div class="box"><b>api</b> ● running<br><span class="btn">Open terminal</span><span class="btn">Files</span></div><div class="box dash">＋ clone repo</div></div>
+ <div class="box">Terminals: main ● <span class="btn">Open</span><span class="btn">Rename</span> · api-fix <span class="btn">Open</span></div><div class="box dash">Board · Network · System sections …</div></div></div>
+</div>
+
+<h2>3. Files tab: browser + editor in one tab</h2>
+<p class="n">Two panes (tree + list on the left, editor on the right). Opening a file from the list shows it in the editor pane; “open in own tab” promotes it to an editor tab so you can keep several files open side by side with terminals.</p>
+<div class="wf col">
+ <div class="tabs"><span class="tab pin">▦ Dashboard</span><span class="tab on">🗀 Files<i>⇱ ✕</i></span><span class="tab">✎ app.py ●<i>⇱ ✕</i></span></div>
+ <div class="row" style="min-height:250px">
+  <div class="side" style="width:230px"><div>/workspace ▾</div><div>&nbsp;&nbsp;my-app ▾</div><div class="sel">&nbsp;&nbsp;&nbsp;&nbsp;src ▾</div><div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;app.py</div><div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;util.py</div><div>&nbsp;&nbsp;&nbsp;&nbsp;README.md</div><div>&nbsp;&nbsp;api ▸</div><br><span class="btn">⬆ Upload</span><span class="btn">＋ file</span><span class="btn">＋ folder</span></div>
+  <div class="main"><div class="box">src/ · 2 files <span class="btn">Download</span><span class="btn">Rename</span><span class="btn">Delete</span></div>
+   <div class="box" style="min-height:130px"><b>app.py</b> <span class="hl">● unsaved</span> <span class="btn">Save ⌘S</span><span class="btn">↗ own tab</span><br>1 import os<br>2 def main():<br>3 &nbsp;&nbsp;…</div>
+   <div class="box dash">Drop files anywhere to upload to the selected folder</div></div>
+ </div>
+</div>
+
+<h2>4. Pop-out (detached) window</h2>
+<p class="n">Same app, URL like <code>/#/pop/terminal/main</code>: no left rail, no other tabs — just that one thing full-window. A “⇲ dock back” button closes it and re-opens the tab in the main window (via BroadcastChannel).</p>
+<div class="wf col" style="max-width:520px">
+ <div class="tabs"><span class="tab on">⌨ main &nbsp; <i>⇲ dock back</i></span></div>
+ <div class="main"><div class="term" style="min-height:110px">dev@claude-dev:~$ ▌</div></div>
+</div>
+
+<h2>5. Phone</h2>
+<p class="n">Rail collapses to a ☰ drawer; tabs become a tab switcher button showing the count; the terminal key bar stays pinned at the bottom.</p>
+<div class="pair">
+ <div class="wf mobile col"><div class="row" style="padding:6px;border-bottom:2px solid #333;gap:8px"><span>☰</span><b style="flex:1">⌨ main</b><span class="btn">▣ 4</span></div><div class="term" style="min-height:150px">$ claude<br>▌</div><div class="kb">[Esc][Tab][Ctrl][↑][↓]</div></div>
+ <div class="wf mobile col"><div class="row" style="padding:6px;border-bottom:2px solid #333"><b style="flex:1">Open tabs (4)</b><span>✕</span></div><div style="padding:8px"><div class="box">▦ Dashboard</div><div class="box hl">⌨ main</div><div class="box">⌨ api-fix</div><div class="box">✎ app.py ●</div><div class="box dash">＋ new tab</div></div></div>
+ <div class="wf mobile col"><div class="row" style="padding:6px;border-bottom:2px solid #333"><span>☰</span><b style="flex:1">✎ app.py ●</b><span class="btn">Save</span></div><div style="padding:8px;min-height:190px">1 import os<br>2 def main():<br>3 &nbsp;&nbsp;…</div></div>
+</div>
+
+<h2>Decisions I need from you</h2>
+<div class="note">
+<b>1. Claude Remote-Control sessions</b> (the claude.ai/code links + QR): claude.ai can't be embedded in an iframe. Proposal: they stay as cards on the Dashboard tab, opening claude.ai in a real new browser tab. Tabs are for <i>terminals, files, editors</i>. OK?<br><br>
+<b>2. Terminals</b>: today ttyd runs on a separate port (:7681). To embed it, the dashboard proxies it under <code>/term/…</code> on :8080 (also fixes needing two ports behind Caddy/Tailscale). Proxy approach OK, or keep two ports and iframe the other one?<br><br>
+<b>3. Tech</b>: stay dependency-free (plain JS in the Flask templates, as now) or bring in a small library (e.g. CodeMirror for syntax highlighting in the editor)? I'd keep plain JS for the shell and optionally vendor CodeMirror for the editor only.<br><br>
+<b>4. Navigation</b>: left rail as drawn, or just the tab strip with a “＋” menu (more minimal)?<br><br>
+<b>5. Scope for the first cut</b>: shell + tabs + Files/editor tabs + terminal tabs + pop-out. Dashboard sections unchanged. Split-view (two panes at once) left out for now.
+</div>
+</body></html>

@@ -166,6 +166,32 @@ protected as the `127.0.0.1` binding actually is (see SETUP.md's notes on
 that binding for the Docker Desktop caveat), so setting a token is worth
 doing even if you don't plan to use the terminal itself.
 
+### One page, many tabs
+
+The dashboard is a single page. Its first tab is the dashboard itself; everything else you
+open becomes a tab next to it, and the left rail (a ☰ drawer on a phone) lists what you can open:
+
+- **Terminals** — each tmux session opens in a tab (`＋ New terminal…` creates one, and the
+  ⌨ button next to a repo starts one in that repo). Closing the tab leaves the session running.
+- **Files** — browse `/workspace`, upload (button or drag-and-drop), download, create,
+  rename/move and delete. Clicking a file opens it in an **editor tab** with syntax
+  highlighting (Ctrl/Cmd+S saves; CRLF files stay CRLF; files over 2 MB or binary ones are
+  download-only).
+
+Any tab's ⇱ button pops it out into its own browser window (`?pop=…`), and **Dock back**
+there returns it to the main page. Open tabs are remembered per browser. Tabs can be dragged to
+reorder; middle-click closes one.
+
+The browser's **Back** button walks back through tabs and folders instead of leaving the page,
+and Back at the very start asks you to press it a second time (with a warning if an editor has
+unsaved changes), so a stray swipe can't throw the page away.
+
+The terminal is served through the dashboard under `/term/` (so a single port is enough behind
+Caddy/Tailscale); the old direct `:7681` address keeps working. Everything sits behind the same
+`WEB_TOKEN` login and can't leave `/workspace`. The editor is CodeMirror, vendored as
+`webui/static/vendor/codemirror.js`; rebuild it with `npm install && npm run build` in
+`webui/cm-src/`.
+
 ## Browser terminal
 
 Optional — set `WEB_TOKEN` in `.env` (letters, digits, `-`, `_` only) and
@@ -361,28 +387,32 @@ sdk list java                 # see what's installed, and what else you could ad
 
 ## Installing extra tools
 
-Sessions and you both **request** tools; only you **approve** them.
+Sessions (and you) install tools with `add-package`; no approval is needed.
 
 ```bash
-docker exec -it claude-dev add-package ffmpeg npm:typescript cargo:ripgrep   # queue
-docker exec -it claude-dev install-packages     # review the queue, approve + install
+docker exec -it claude-dev add-package ffmpeg npm:typescript cargo:ripgrep
 ```
 
-`add-package` never installs anything. It appends to
-`workspace/.devtools/packages.pending.txt`. `install-packages` (needs a
-terminal, so also from the browser terminal) lists every request with a short
-description from its registry, then asks once: install and approve, leave
-queued, or discard. To approve only some, answer no, trim the pending file,
-and run it again. Every session is told about this through a managed rules
-file (`~/.claude/rules/devtools.md`), so a session that needs a tool queues it
-and tells you, rather than installing it itself. Anything installed is visible
-to every session at once, since they all share one container.
+`add-package` installs the packages right away and records them in the
+approved list below, so they come back after a container recreation. Every
+session is told about this through a managed rules file
+(`~/.claude/rules/devtools.md`), so a session that needs a tool runs
+`add-package` itself. Anything installed is visible to every session at once,
+since they all share one container.
+
+Prefer to review each request? Set `PACKAGE_APPROVAL=manual` in `.env` and
+restart. `add-package` then only appends to
+`workspace/.devtools/packages.pending.txt`, and you run `install-packages`
+(needs a terminal, so also from the browser terminal) to see each request with
+a short description from its registry and install and approve, leave queued,
+or discard it. To approve only some, answer no, trim the pending file, and run
+it again.
 
 Approved packages live in `workspace/.devtools/packages.txt` (bind-mounted, so
 it survives container recreation) and are re-installed silently on every
-container start. That boot step only ever applies the approved list — a
-pending request is never installed until you approve it — and prints how many
-are waiting.
+container start. That boot step only ever applies the approved list (in
+manual mode a pending request is never installed until you approve it, and
+the boot step prints how many are waiting).
 
 | Prefix | Ecosystem | Installs with |
 | --- | --- | --- |
@@ -416,9 +446,9 @@ packages, which is slow). Packages are only tracked by name: a pin is
 honoured when installing, but changing it later doesn't reinstall something
 that's already present.
 
-The review is a convention, not a security boundary: `dev` keeps `sudo
-apt-get`, which can already run arbitrary commands as root, so a session that
-ignores the rules file can still install on its own.
+Even in manual mode the review is a convention, not a security boundary: `dev`
+keeps `sudo apt-get`, which can already run arbitrary commands as root, so a
+session that ignores the rules file can still install on its own.
 
 To trim approved packages you no longer need:
 

@@ -1,3 +1,5 @@
 flask==3.0.3
 qrcode[pil]==7.4.2
 apprise==1.9.0
+flask-sock==0.7.0
+websocket-client==1.8.0

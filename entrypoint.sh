@@ -96,7 +96,7 @@ fi
 
 echo "==> [5/7] Checking Claude Code authentication"
 mkdir -p "$CLAUDE_HOME"
-# Tell every session how to ask for tools (add-package, reviewed by the user).
+# Tell every session how to install tools (add-package).
 # A user-level rules file, so it applies in every repo without touching the
 # user's own ~/.claude/CLAUDE.md. Overwritten on each boot: it's managed here.
 mkdir -p "$CLAUDE_HOME/rules"

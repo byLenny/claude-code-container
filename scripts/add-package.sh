@@ -1,8 +1,10 @@
 #!/bin/bash
 # Usage: add-package <name> [<name> ...]
 #
-# Queues packages for review -- it never installs anything. Names are apt
-# packages by default; prefix with an ecosystem for language packages:
+# Installs packages and adds them to the approved list, so they are re-applied
+# when the container is recreated. No human approval step by default; set
+# PACKAGE_APPROVAL=manual (in .env) to only queue them for `install-packages`.
+# Names are apt packages by default; prefix with an ecosystem for language packages:
 #
 #   add-package ffmpeg npm:typescript pip:httpie cargo:ripgrep go:golang.org/x/tools/cmd/goimports
 #
@@ -11,9 +13,6 @@
 # (pip uses ==). Language packages need their toolchain, which is itself a
 # request: add-package golang-go
 #
-# A human then runs `install-packages` in a terminal to see what's queued,
-# approve it, and install it. Only approved packages are re-applied when the
-# container is recreated.
 set -euo pipefail
 # shellcheck source=packages-lib.sh
 source "$(dirname "$(readlink -f "$0")")/packages-lib.sh"
@@ -47,11 +46,16 @@ for arg in "$@"; do
     fi
 done
 
+rc=0
 if [ "$queued" -gt 0 ]; then
     echo ""
-    echo "Queued $queued package(s) in $PENDING_FILE."
-    echo "Nothing is installed yet: they need the user's approval. Ask the user"
-    echo "to run 'install-packages' in a terminal to review and install them."
+    if [ "${PACKAGE_APPROVAL:-auto}" = manual ]; then
+        echo "Queued $queued package(s) in $PENDING_FILE."
+        echo "Nothing is installed yet: they need the user's approval. Ask the user"
+        echo "to run 'install-packages' in a terminal to review and install them."
+    else
+        bash "$(dirname "$(readlink -f "$0")")/install-packages.sh" --auto || rc=1
+    fi
 fi
 
-[ "$bad" -eq 0 ]
+[ "$bad" -eq 0 ] && [ "$rc" -eq 0 ]
