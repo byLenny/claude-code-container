@@ -45,7 +45,7 @@
     if (tab.kind === 'files') {
       rec.handle = Panels.files(panel, {
         path: tab.path,
-        onPath: function (p) { tab.path = p; save(); },
+        onPath: function (p) { tab.path = p; save(); pushNav(); },
         openFile: function (p) { openTab(specFor('edit', p)); },
         openTerminal: terminalOn ? function (p) { openTerminalAt(p); } : null,
         onGone: closeTabsUnder,
@@ -119,7 +119,7 @@
     renderRail();
   }
 
-  function activate(id) {
+  function activate(id, fromHistory) {
     var tab = find(id);
     if (!tab) { return; }
     active = id;
@@ -132,6 +132,7 @@
     if (live[id] && live[id].handle) { live[id].handle.show(); }
     document.title = (id === 'dashboard' ? '' : tab.title + ' – ') + 'claude-dev';
     document.body.classList.remove('drawer');
+    if (!fromHistory) { pushNav(); }
   }
 
   function openTab(spec) {
@@ -339,6 +340,60 @@
     }).catch(function () { /* container restarting; next tick */ });
   }
 
+  /* ---------- Back / Forward ----------
+     The browser's Back button walks through tabs and folders instead of
+     leaving the app. The first history entry is a guard: Back onto it shows a
+     notice and needs a second press within 3s to actually leave, so a stray
+     swipe or click can't throw the page away (and with unsaved editors the
+     browser's own leave-page prompt follows). */
+  var toastEl = document.createElement('div');
+  toastEl.id = 'toast';
+  toastEl.hidden = true;
+  document.body.append(toastEl);
+  var toastTimer = null, exitArmed = false;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; exitArmed = false; }, 3000);
+  }
+
+  function navState() {
+    var tab = find(active);
+    return { cd: 'app', tab: active, path: tab && tab.kind === 'files' ? tab.path : undefined };
+  }
+  function pushNav() {
+    var now = navState(), cur = history.state;
+    if (cur && cur.cd === 'app' && cur.tab === now.tab && cur.path === now.path) { return; }
+    history.pushState(now, '');
+  }
+
+  function initHistory() {
+    if (!history.state || !history.state.cd) {     // fresh load; a reload keeps its entries
+      history.replaceState({ cd: 'root' }, '');
+      history.pushState(navState(), '');
+    }
+    window.addEventListener('popstate', function (e) {
+      var st = e.state;
+      if (!st || st.cd === 'root') {
+        if (exitArmed) { exitArmed = false; history.back(); return; }   // second Back: really leave
+        exitArmed = true;
+        history.pushState(navState(), '');
+        var dirty = Object.keys(live).some(function (k) { return live[k].dirty; });
+        toast(dirty ? 'Unsaved changes \u2014 press Back again to leave' : 'Press Back again to leave');
+        return;
+      }
+      exitArmed = false;
+      var tab = find(st.tab) || tabs[0];
+      if (tab.kind === 'files' && st.path !== undefined && st.path !== tab.path) {
+        tab.path = st.path;
+        if (live.files && live.files.handle) { live.files.handle.goto(st.path); }
+      }
+      activate(tab.id, true);
+      if (tab.id !== st.tab) { history.replaceState(navState(), ''); }   // that tab was closed meanwhile
+    });
+  }
+
   /* ---------- boot ---------- */
   window.addEventListener('beforeunload', function (e) {
     if (Object.keys(live).some(function (k) { return live[k].dirty; })) { e.preventDefault(); e.returnValue = ''; }
@@ -350,8 +405,9 @@
     $('dock').addEventListener('click', dock);
     tabs = [pop];
     $('p-dashboard').remove();
-    activate(pop.id);
+    activate(pop.id, true);
     $('tabbar').querySelector('#plus').remove();
+    initHistory();
   } else {
     try {
       var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
@@ -366,7 +422,8 @@
       var spec = wanted === 'files' ? specFor('files') : null;
       if (spec) { if (!find(spec.id)) { tabs.push(spec); } active = spec.id; }
     }
-    activate(active);
+    activate(active, true);
+    initHistory();
     takeDocked();
     setInterval(function () { refreshDashboard(false); loadShell(); }, 15000);
   }

@@ -56,6 +56,10 @@ body.shell { height: 100vh; height: 100dvh; display: flex; flex-direction: colum
 body.pop #rail, body.pop #menu, body.pop .plus-wrap { display: none; }
 body.pop #tabs .stab button { display: none; }
 
+#toast { position: fixed; left: 50%; bottom: max(1.2rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 60; background: var(--raised); border: 1px solid var(--accent); color: var(--text);
+  padding: .55rem 1rem; border-radius: 999px; font-size: .88rem; box-shadow: 0 8px 24px #000a; }
+
 /* file manager panel */
 .fm { padding: .9rem 1.1rem 3rem; max-width: 1120px; margin: 0 auto; }
 .fm-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }

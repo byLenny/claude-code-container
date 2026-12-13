@@ -182,6 +182,10 @@ Any tab's ⇱ button pops it out into its own browser window (`?pop=…`), and *
 there returns it to the main page. Open tabs are remembered per browser. Tabs can be dragged to
 reorder; middle-click closes one.
 
+The browser's **Back** button walks back through tabs and folders instead of leaving the page,
+and Back at the very start asks you to press it a second time (with a warning if an editor has
+unsaved changes), so a stray swipe can't throw the page away.
+
 The terminal is served through the dashboard under `/term/` (so a single port is enough behind
 Caddy/Tailscale); the old direct `:7681` address keeps working. Everything sits behind the same
 `WEB_TOKEN` login and can't leave `/workspace`. The editor is CodeMirror, vendored as

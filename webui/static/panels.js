@@ -163,7 +163,11 @@
     });
 
     load();
-    return { show: load, destroy: function () {} };
+    return {
+      show: load,
+      goto: function (path) { cwd = path; say(''); load(); },   // history Back/Forward: no new entry
+      destroy: function () {},
+    };
   }
 
   /* ---------------- editor ---------------- */
@@ -254,7 +258,8 @@
         if (ta) { ta.focus(); } else { frame.contentWindow.focus(); }
       } catch (e) { /* not loaded yet */ }
     }
-    return { show: function () { setTimeout(poke, 30); }, destroy: function () { frame.src = 'about:blank'; } };
+    // No src reset on destroy: navigating the frame would add a history entry; removing it is enough.
+    return { show: function () { setTimeout(poke, 30); }, destroy: function () {} };
   }
 
   window.Panels = { files: files, editor: editor, terminal: terminal };
