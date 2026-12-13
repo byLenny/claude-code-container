@@ -2,13 +2,13 @@
 
 You are running in the shared `claude-dev` container: one filesystem and one
 `dev` user for every Claude session. Whatever is installed is visible to all
-sessions immediately, but only packages the user has *approved* are
+sessions immediately. Packages added with `add-package` are recorded and
 re-installed when the container is recreated.
 
 If a task needs a tool or a language package that isn't installed:
 
 1. Check first: `command -v <tool>`.
-2. Queue it with `add-package`. It only queues; nothing is installed:
+2. Install it with `add-package`. It installs right away, no approval needed:
 
    ```bash
    add-package ffmpeg                  # apt (default)
@@ -24,15 +24,15 @@ If a task needs a tool or a language package that isn't installed:
 
    Pin a version with `@` (pip uses `==`), e.g. `npm:typescript@5`.
    A language package needs its toolchain: if `cargo`, `go`, `gem` or
-   `composer` is missing, queue it too (`add-package golang-go`, `ruby`,
+   `composer` is missing, add it too (`add-package golang-go`, `ruby`,
    `composer`, `cargo`). Toolchains install before the packages that need them.
-3. Tell the user what you queued and why, and that they approve it by running
-   `install-packages` in a terminal. Then carry on with what you can do
-   without it, or stop and wait.
+3. Check the output: a failed install is reported and stays queued. Mention
+   what you installed to the user, then carry on.
 
-Do **not** work around the review by running `sudo apt-get install`,
-`npm install -g`, `pip install`, `cargo install` etc. yourself. Installing
-needs the user's approval.
+Use `add-package` rather than running `sudo apt-get install`, `npm install -g`,
+`pip install`, `cargo install` etc. yourself: it is what keeps the tool across
+container rebuilds. (If it says "Queued ... they need the user's approval", the
+user has turned auto-install off: tell them to run `install-packages`.)
 
 Dependencies local to a project (`npm install` in the repo, a venv, Maven or
 Gradle dependencies, ...) are not tools and don't need this.

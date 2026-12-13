@@ -26,6 +26,9 @@ services:
       - TTYD_TOKEN=${TTYD_TOKEN:-}
       # Maximum concurrent Claude sessions per repo -- see .env.example.
       - CLAUDE_CAPACITY=${CLAUDE_CAPACITY:-4}
+      # "auto" (default): add-package installs immediately. "manual": it only
+      # queues, and you approve with install-packages -- see .env.example.
+      - PACKAGE_APPROVAL=${PACKAGE_APPROVAL:-auto}
       # Git identity for commits made inside the container -- see
       # .env.example. Optional.
       - GIT_USER_NAME=${GIT_USER_NAME:-}

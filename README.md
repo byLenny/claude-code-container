@@ -369,28 +369,32 @@ sdk list java                 # see what's installed, and what else you could ad
 
 ## Installing extra tools
 
-Sessions and you both **request** tools; only you **approve** them.
+Sessions (and you) install tools with `add-package`; no approval is needed.
 
 ```bash
-docker exec -it claude-dev add-package ffmpeg npm:typescript cargo:ripgrep   # queue
-docker exec -it claude-dev install-packages     # review the queue, approve + install
+docker exec -it claude-dev add-package ffmpeg npm:typescript cargo:ripgrep
 ```
 
-`add-package` never installs anything. It appends to
-`workspace/.devtools/packages.pending.txt`. `install-packages` (needs a
-terminal, so also from the browser terminal) lists every request with a short
-description from its registry, then asks once: install and approve, leave
-queued, or discard. To approve only some, answer no, trim the pending file,
-and run it again. Every session is told about this through a managed rules
-file (`~/.claude/rules/devtools.md`), so a session that needs a tool queues it
-and tells you, rather than installing it itself. Anything installed is visible
-to every session at once, since they all share one container.
+`add-package` installs the packages right away and records them in the
+approved list below, so they come back after a container recreation. Every
+session is told about this through a managed rules file
+(`~/.claude/rules/devtools.md`), so a session that needs a tool runs
+`add-package` itself. Anything installed is visible to every session at once,
+since they all share one container.
+
+Prefer to review each request? Set `PACKAGE_APPROVAL=manual` in `.env` and
+restart. `add-package` then only appends to
+`workspace/.devtools/packages.pending.txt`, and you run `install-packages`
+(needs a terminal, so also from the browser terminal) to see each request with
+a short description from its registry and install and approve, leave queued,
+or discard it. To approve only some, answer no, trim the pending file, and run
+it again.
 
 Approved packages live in `workspace/.devtools/packages.txt` (bind-mounted, so
 it survives container recreation) and are re-installed silently on every
-container start. That boot step only ever applies the approved list — a
-pending request is never installed until you approve it — and prints how many
-are waiting.
+container start. That boot step only ever applies the approved list (in
+manual mode a pending request is never installed until you approve it, and
+the boot step prints how many are waiting).
 
 | Prefix | Ecosystem | Installs with |
 | --- | --- | --- |
@@ -424,9 +428,9 @@ packages, which is slow). Packages are only tracked by name: a pin is
 honoured when installing, but changing it later doesn't reinstall something
 that's already present.
 
-The review is a convention, not a security boundary: `dev` keeps `sudo
-apt-get`, which can already run arbitrary commands as root, so a session that
-ignores the rules file can still install on its own.
+Even in manual mode the review is a convention, not a security boundary: `dev`
+keeps `sudo apt-get`, which can already run arbitrary commands as root, so a
+session that ignores the rules file can still install on its own.
 
 To trim approved packages you no longer need:
 
