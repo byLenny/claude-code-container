@@ -27,6 +27,8 @@ Small dashboard for the claude-dev container.
   fast-forwards the /opt/app checkout this very process is running from and
   then (for the restart) shuts supervisord down so Docker's restart policy
   brings the whole container back on the new code.
+- /files (files.py) is a file manager + text editor for /workspace: upload,
+  download, create, rename, delete, edit.
 - Requires the same WEB_TOKEN as the browser terminal (HTTP Basic Auth,
   username 'dev') whenever one is set -- this page can start/stop repo
   sessions and manage terminal sessions, not just view them, so it needs
@@ -47,10 +49,14 @@ import xmlrpc.client
 from pathlib import Path
 
 import board
+import files
 import qrcode
 from flask import Flask, Response, redirect, render_template, request, url_for
 
 app = Flask(__name__)
+# Uploads through the file manager (/files); raise if you move bigger things.
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024**3
+app.register_blueprint(files.bp)
 
 
 @app.before_request

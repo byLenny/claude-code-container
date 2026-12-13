@@ -166,6 +166,14 @@ protected as the `127.0.0.1` binding actually is (see SETUP.md's notes on
 that binding for the Docker Desktop caveat), so setting a token is worth
 doing even if you don't plan to use the terminal itself.
 
+### File manager
+
+The dashboard's **Files** link (`/files/`) is a file manager and text editor for
+`/workspace`: upload files (button or drag-and-drop, up to 2 GB per request), download,
+create, rename/move and delete files and folders, and edit text files in the browser
+(Ctrl/Cmd+S saves; files over 2 MB or binary ones are download-only). It sits behind the
+same `WEB_TOKEN` login as the rest of the dashboard and can't leave `/workspace`.
+
 ## Browser terminal
 
 Optional — set `WEB_TOKEN` in `.env` (letters, digits, `-`, `_` only) and
