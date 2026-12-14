@@ -60,6 +60,23 @@ body.pop #tabs .stab button { display: none; }
   z-index: 60; background: var(--raised); border: 1px solid var(--accent); color: var(--text);
   padding: .55rem 1rem; border-radius: 999px; font-size: .88rem; box-shadow: 0 8px 24px #000a; }
 
+/* add-by-link bar */
+#addbar { padding-top: 1rem; }
+#add-form { display: flex; gap: .5rem; }
+#add-form input { flex: 1; }
+#add-msg { min-height: 1.3em; margin-top: .4rem; font-size: .85rem; }
+#org-picker { margin-top: .6rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: .8rem; }
+.picker-head { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-bottom: .5rem; }
+.picker-head input { flex: 1 1 10rem; max-width: 16rem; }
+.picker-list { max-height: 20rem; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; margin-bottom: .6rem; }
+.picker-row { display: grid; grid-template-columns: auto 1fr; gap: 0 .6rem; align-items: start; padding: .4rem .7rem;
+  margin: 0; font-size: .88rem; color: var(--text); cursor: pointer; }
+.picker-row + .picker-row { border-top: 1px solid var(--line); }
+.picker-row input { width: auto; min-height: 0; margin-top: .25rem; }
+.picker-row small { grid-column: 2; }
+.picker-row[hidden] { display: none; }
+
 /* file manager panel */
 .fm { padding: .9rem 1.1rem 3rem; max-width: 1120px; margin: 0 auto; }
 .fm-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }

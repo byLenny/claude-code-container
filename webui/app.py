@@ -48,6 +48,7 @@ import subprocess
 import xmlrpc.client
 from pathlib import Path
 
+import addrepo
 import board
 import files
 import qrcode
@@ -58,6 +59,7 @@ app = Flask(__name__)
 # Uploads through the file manager (/files); raise if you move bigger things.
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024**3
 app.register_blueprint(files.bp)
+app.register_blueprint(addrepo.bp)
 term.init(app)
 
 
@@ -453,6 +455,7 @@ def dashboard_context() -> dict:
         "egress_denied": recent_egress_denials(),
         "version": running_version(),
         "agent_config": agent_config_status(),
+        "pending_adds": addrepo.pending_list(),
     }
 
 

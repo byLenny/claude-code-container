@@ -36,3 +36,19 @@ user has turned auto-install off: tell them to run `install-packages`.)
 
 Dependencies local to a project (`npm install` in the repo, a venv, Maven or
 Gradle dependencies, ...) are not tools and don't need this.
+
+# Adding repositories
+
+If a task needs a repo that isn't in `/workspace` yet (another repo of the
+same project, a dependency you must read or change), add it yourself:
+
+```bash
+add-repo owner/repo            # also accepts github.com/owner/repo URLs
+```
+
+It clones into `/workspace/<repo>` and starts that repo's Remote Control
+server. No approval is needed. Repos from the user's own account, or from an
+owner they have pasted a link for in the dashboard, are pre-trusted; for any
+other owner `add-repo` says to run `approve-repo <name>`: tell the user.
+Don't `git clone` into `/workspace` by hand: the dashboard and the server
+wouldn't know about it.
