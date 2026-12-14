@@ -14,13 +14,35 @@
           of {{ sessions|length }} running</span>
         {% endif %}
       </div>
-      {% if not sessions %}
-        <p class="empty">No repositories configured yet. Run <code>clone-repo owner/repo</code>
-        from a terminal session (or <code>docker exec -it claude-dev clone-repo owner/repo</code>
-        from the host), or clone a git repo into <code>/workspace</code> yourself and run
-        <code>rescan-repos</code>.</p>
+      {% if not sessions and not pending_adds %}
+        <p class="empty">No repositories yet. Paste a GitHub repo or org link in the box above,
+        or ask Claude to run <code>add-repo owner/repo</code> from any session. (From a terminal:
+        <code>add-repo owner/repo</code>; for a repo you cloned yourself into
+        <code>/workspace</code>, run <code>rescan-repos</code>.)</p>
       {% endif %}
-      <div class="grid">
+      <div class="grid"{% if pending_adds|selectattr('state', 'in', ['queued', 'cloning'])|list %} data-pending="1"{% endif %}>
+        {% for p in pending_adds %}
+          <article class="card">
+            <div class="card-head">
+              <div class="title">{{ p.slug }}</div>
+              {% if p.state == 'failed' %}
+                <span class="pill FATAL">Failed</span>
+              {% elif p.state == 'done' %}
+                <span class="pill RUNNING">Added</span>
+              {% else %}
+                <span class="pill STARTING">{{ 'Queued' if p.state == 'queued' else 'Cloning' }}</span>
+              {% endif %}
+            </div>
+            {% if p.state == 'failed' %}
+              <div class="muted">{{ p.message or 'See the add log.' }}</div>
+              <div class="actions">
+                <button type="button" data-dismiss-add="{{ p.name }}">Dismiss</button>
+              </div>
+            {% elif p.message %}
+              <div class="muted">{{ p.message }}</div>
+            {% endif %}
+          </article>
+        {% endfor %}
         {% for s in sessions %}
           {% set stopped = s.status in ('STOPPED', 'EXITED', 'FATAL', 'BACKOFF') %}
           <article class="card">
