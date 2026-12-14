@@ -109,6 +109,13 @@ registers its Remote Control server immediately — equivalent to running
 `rescan-repos` afterwards, just in one step. A new repo still needs
 [approving](#approving-a-repo).
 
+The repository list is one flat list. Tick repos (or none, for all of them) and use the bar above it:
+**Start**, **Stop**, **Restart**, **Pull latest** (fast-forward only; a repo that can't is reported and left
+ticked) or **Remove**. A **Needs you** strip appears above the list only while something blocks work, each with
+its fix: **Trust** for a repo waiting on the folder-trust prompt (pre-answers it in `.claude.json` and restarts
+that repo's server; `scripts/trust-repo.sh`), **Allow** for a host the network filter blocked, and
+**Update & restart** when the checked-out commit is behind origin (checked at most hourly).
+
 You can still clone (or copy) a repo into `./workspace/<name>` on the host
 yourself instead, then either:
 

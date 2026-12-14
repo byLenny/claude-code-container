@@ -22,7 +22,6 @@ WORKSPACE="${WORKSPACE:-/workspace}"
 DEVTOOLS="$WORKSPACE/.devtools"
 TRUSTED_FILE="$DEVTOOLS/trusted-owners.txt"
 REMOVED_FILE="$DEVTOOLS/removed-repos.txt"
-CLAUDE_HOME="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 SUPERVISORCTL=(supervisorctl -c /etc/supervisor/conf.d/supervisord.conf)
 
@@ -108,22 +107,7 @@ if grep -qixF "$owner_lc" "$TRUSTED_FILE" || [ "$owner_lc" = "$me" ]; then
 fi
 
 if [ "$trusted" -eq 1 ]; then
-    # Claude Code keeps per-folder trust in <config dir>/.claude.json. Merge,
-    # don't overwrite: that file also holds the login and every other repo.
-    python3 - "$CLAUDE_HOME/.claude.json" "$TARGET" <<'PY'
-import json, os, sys
-path, folder = sys.argv[1], sys.argv[2]
-try:
-    with open(path) as fh:
-        data = json.load(fh)
-except (OSError, ValueError):
-    data = {}
-data.setdefault("projects", {}).setdefault(folder, {})["hasTrustDialogAccepted"] = True
-tmp = path + ".tmp"
-with open(tmp, "w") as fh:
-    json.dump(data, fh, indent=2)
-os.replace(tmp, path)
-PY
+    bash "$SCRIPT_DIR/trust-repo.sh" "$NAME" >/dev/null
     echo "Trusted $NAME (owner $OWNER is trusted)."
 else
     echo "Owner $OWNER is not trusted: approve $NAME once with 'approve-repo $NAME' (or paste a link to it in the dashboard)."

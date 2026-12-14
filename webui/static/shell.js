@@ -319,6 +319,7 @@
   function busy() {
     var a = document.activeElement;
     if (a && dash.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { return true; }
+    if (dash.querySelector('.sel:checked')) { return true; }   // keep a selection while the list refreshes
     return Array.prototype.some.call(dash.querySelectorAll('textarea, input[type=text]'), function (n) { return n.value; });
   }
 
@@ -339,6 +340,61 @@
       scroller.scrollTop = top;
     }).catch(function () { /* container restarting; next tick */ });
   }
+
+  /* ---------- bulk actions and trust ---------- */
+  var allSel = function () { return Array.prototype.map.call(dash.querySelectorAll('.sel'), function (n) { return n.value; }); };
+  var chosen = function () { return Array.prototype.map.call(dash.querySelectorAll('.sel:checked'), function (n) { return n.value; }); };
+
+  function updateSelection() {
+    var n = chosen().length, total = allSel().length;
+    var label = $('sel-count'), master = $('sel-all');
+    if (label) { label.textContent = n ? n + ' selected' : 'All'; }
+    if (master) { master.checked = n > 0 && n === total; master.indeterminate = n > 0 && n < total; }
+  }
+  dash.addEventListener('change', function (e) {
+    if (e.target.id === 'sel-all') {
+      Array.prototype.forEach.call(dash.querySelectorAll('.sel'), function (b) { b.checked = e.target.checked; });
+    }
+    if (e.target.id === 'sel-all' || e.target.classList.contains('sel')) { updateSelection(); }
+  });
+
+  var ING = { start: 'Starting', stop: 'Stopping', restart: 'Restarting', pull: 'Pulling', remove: 'Removing' };
+  var VERB = { start: 'Started', stop: 'Stopped', restart: 'Restarted', pull: 'Pulled', remove: 'Removed' };
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-trust]');
+    if (t && dash.contains(t)) {
+      t.disabled = true;
+      addSay('Trusting ' + t.dataset.trust + '\u2026');
+      postJSON('/repos/' + encodeURIComponent(t.dataset.trust) + '/trust', {})
+        .then(function () { addSay('Trusted ' + t.dataset.trust + '; its server is restarting.'); return refreshDashboard(true); })
+        .catch(function (err) { addSay(err.message, true); t.disabled = false; });
+      return;
+    }
+    var b = e.target.closest('[data-bulk]');
+    if (!b || !dash.contains(b)) { return; }
+    var action = b.dataset.bulk, names = chosen(), everything = names.length === 0;
+    if (everything) {
+      if (action === 'remove') { addSay('Tick the repos to remove first.', true); return; }
+      names = allSel();
+    }
+    var what = names.length + ' repo' + (names.length === 1 ? '' : 's');
+    if ((action === 'stop' || action === 'restart' || action === 'remove') &&
+        !confirm(action.charAt(0).toUpperCase() + action.slice(1) + ' ' + what + (action === 'remove' ? '? Their folders are left untouched.' : '? Every session in them is interrupted.'))) { return; }
+    addSay(ING[action] + ' ' + what + '\u2026');
+    postJSON('/repos/bulk', { action: action, names: names }).then(function (d) {
+      var failed = d.results.filter(function (r) { return !r.ok; });
+      addSay(VERB[action] + ' ' + (d.results.length - failed.length) + ' of ' + d.results.length + '.' +
+        (failed.length ? ' Failed: ' + failed.map(function (r) { return r.name + (r.message ? ' (' + r.message + ')' : ''); }).join(', ') : ''), failed.length > 0);
+      return refreshDashboard(true).then(function () {
+        failed.forEach(function (r) {
+          var box = dash.querySelector('.sel[value="' + CSS.escape(r.name) + '"]');
+          if (box) { box.checked = true; }
+        });
+        updateSelection();
+        loadShell();
+      });
+    }).catch(function (err) { addSay(err.message, true); });
+  });
 
   /* ---------- Back / Forward ----------
      The browser's Back button walks through tabs and folders instead of

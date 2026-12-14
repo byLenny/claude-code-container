@@ -45,7 +45,10 @@ import os
 import re
 import secrets
 import subprocess
+import threading
+import time
 import xmlrpc.client
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import addrepo
@@ -53,7 +56,7 @@ import board
 import files
 import qrcode
 import term
-from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, jsonify, redirect, render_template, request, url_for
 
 app = Flask(__name__)
 # Uploads through the file manager (/files); raise if you move bigger things.
@@ -377,6 +380,58 @@ def list_workspace_repos() -> list[str]:
     )
 
 
+def git_summary(repo: str) -> dict | None:
+    """Branch and number of changed paths for a repo's main checkout."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(WORKSPACE / repo), "status", "--porcelain=v2", "--branch"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    branch, changed = "", 0
+    for line in proc.stdout.splitlines():
+        if line.startswith("# branch.head "):
+            branch = line[len("# branch.head "):]
+        elif not line.startswith("#"):
+            changed += 1
+    return {"branch": branch, "changed": changed}
+
+
+_update_state = {"checked": 0.0, "available": False, "running": False}
+
+
+def update_available() -> bool:
+    """Whether origin has newer commits, from a cached check (at most hourly,
+    run in the background: update-self.sh --check talks to GitHub)."""
+    if time.time() - _update_state["checked"] > 3600 and not _update_state["running"]:
+        _update_state["running"] = True
+
+        def check() -> None:
+            code, _ = run_update_script("--check")
+            _update_state["available"] = code == UPDATE_AVAILABLE_EXIT
+            _update_state["checked"] = time.time()
+            _update_state["running"] = False
+
+        threading.Thread(target=check, daemon=True).start()
+    return _update_state["available"]
+
+
+def blocked_items(sessions: list[dict]) -> list[dict]:
+    """Things currently stopping work, each with its one-tap fix."""
+    items = [{"kind": "trust", "repo": s["repo"]} for s in sessions if s["needs_approval"]]
+    if egress_status():
+        items += [{"kind": "host", "host": h} for h in recent_egress_denials(5)]
+    if update_available():
+        items.append({"kind": "update"})
+    return items
+
+
 def list_tmux_sessions() -> list[dict]:
     try:
         proc = subprocess.run(
@@ -438,6 +493,7 @@ def dashboard_context() -> dict:
                 "has_qr": url is not None,
                 "needs_approval": needs_approval(repo),
                 "worktrees": count_worktrees(repo),
+                "git": git_summary(repo),
             }
         )
     sessions.sort(key=lambda s: s["repo"])
@@ -456,6 +512,7 @@ def dashboard_context() -> dict:
         "version": running_version(),
         "agent_config": agent_config_status(),
         "pending_adds": addrepo.pending_list(),
+        "blocked": blocked_items(sessions),
     }
 
 
@@ -517,6 +574,79 @@ def remove_session(repo: str):
         mark_repo_removed(repo)
         refresh_repo_programs()
     return redirect(url_for("index"))
+
+
+def same_origin_or_abort() -> None:
+    origin = request.headers.get("Origin")
+    if origin and origin.split("://", 1)[-1] != request.host:
+        abort(403)
+
+
+def pull_repo(repo: str) -> tuple[bool, str]:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(WORKSPACE / repo), "pull", "--ff-only"],
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False, "timed out"
+    lines = (proc.stdout + proc.stderr).strip().splitlines()
+    return proc.returncode == 0, (lines[-1] if lines else "")
+
+
+@app.route("/repos/bulk", methods=["POST"])
+def repos_bulk():
+    """Start/stop/restart/pull/remove several repos in one go."""
+    same_origin_or_abort()
+    data = request.get_json(silent=True) or {}
+    action = data.get("action")
+    known = set(list_workspace_repos())
+    names = [n for n in data.get("names", []) if isinstance(n, str) and n in known]
+    if action not in ("start", "stop", "restart", "pull", "remove") or not names:
+        return jsonify(error="Pick an action and at least one repo."), 400
+
+    def one(name: str) -> tuple[str, bool, str]:
+        if action == "pull":
+            ok, msg = pull_repo(name)
+        elif action == "restart":
+            supervisor_call("stopProcess", f"claude-{name}")
+            ok, msg = supervisor_call("startProcess", f"claude-{name}"), ""
+        elif action == "remove":
+            supervisor_call("stopProcess", f"claude-{name}")
+            mark_repo_removed(name)
+            ok, msg = True, ""
+        else:
+            # A start/stop of something already in that state isn't a failure.
+            supervisor_call("startProcess" if action == "start" else "stopProcess", f"claude-{name}")
+            ok, msg = True, ""
+        return name, ok, msg
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(one, names))
+    if action == "remove":
+        refresh_repo_programs()
+    return jsonify(
+        action=action,
+        results=[{"name": n, "ok": ok, "message": m} for n, ok, m in results],
+    )
+
+
+@app.route("/repos/<name>/trust", methods=["POST"])
+def repo_trust(name: str):
+    """One-tap fix for 'Needs approval': pre-answer the folder-trust prompt and
+    restart that repo's server."""
+    same_origin_or_abort()
+    if name not in list_workspace_repos():
+        return jsonify(error="Unknown repo."), 404
+    code, output = run_update_script(name, script=SCRIPTS_DIR / "trust-repo.sh")
+    if code != 0:
+        return jsonify(error=output or "Could not trust that repo."), 500
+    supervisor_call("stopProcess", f"claude-{name}")
+    supervisor_call("startProcess", f"claude-{name}")
+    return jsonify(ok=True)
 
 
 @app.route("/terminal/new", methods=["POST"])
