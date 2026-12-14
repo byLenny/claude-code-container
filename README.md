@@ -82,20 +82,39 @@ terminal, run `approve-repo <name>`.
 
 ## Adding repos
 
+The quickest way: **paste a link in the dashboard.** The box at the top of the Dashboard
+tab takes `owner/repo`, a `github.com/...` URL, several repo links, or an org/user link (you then
+pick which of its repos to add). Each is cloned, trusted and started in the background. The same
+thing is available to Claude as `add-repo owner/repo`, so a session that needs another repo can add
+it itself (the managed rules file tells it how).
+
+Claude Code asks you to trust a new folder before running its hooks and project settings. `add-repo`
+pre-answers that only for **trusted owners**: your own GitHub account and any owner you have pasted a
+link for (listed in `workspace/.devtools/trusted-owners.txt`; delete a line to revoke). Repos from
+any other owner are cloned but wait for [approval](#approving-a-repo). Everything needs `GH_TOKEN`.
+
 With `GH_TOKEN` set (see First-time setup), clone straight from inside the
 container — no host-side git needed:
 
 ```bash
 docker exec -it claude-dev list-repos              # see what you have access to
-docker exec -it claude-dev clone-repo owner/repo    # clone + start its session
+docker exec -it claude-dev add-repo owner/repo      # clone + trust + start its session
+docker exec -it claude-dev clone-repo owner/repo    # older command, no auto-trust
 docker exec -it claude-dev clone-repo owner/repo my-custom-name
 ```
 
-`clone-repo` accepts anything `gh repo clone` does (`owner/repo`, a full
+`add-repo` takes the same references. The older `clone-repo` accepts anything `gh repo clone` does (`owner/repo`, a full
 `https://github.com/...` URL, etc.), clones it into `./workspace/<name>`, and
 registers its Remote Control server immediately — equivalent to running
 `rescan-repos` afterwards, just in one step. A new repo still needs
 [approving](#approving-a-repo).
+
+The repository list is one flat list. Tick repos (or none, for all of them) and use the bar above it:
+**Start**, **Stop**, **Restart**, **Pull latest** (fast-forward only; a repo that can't is reported and left
+ticked) or **Remove**. A **Needs you** strip appears above the list only while something blocks work, each with
+its fix: **Trust** for a repo waiting on the folder-trust prompt (pre-answers it in `.claude.json` and restarts
+that repo's server; `scripts/trust-repo.sh`), **Allow** for a host the network filter blocked, and
+**Update & restart** when the checked-out commit is behind origin (checked at most hourly).
 
 You can still clone (or copy) a repo into `./workspace/<name>` on the host
 yourself instead, then either:

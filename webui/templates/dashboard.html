@@ -6,6 +6,34 @@
       </div>
     {% endif %}
 
+    {% if blocked %}
+      <section id="blocked">
+        <div class="blocked">
+          <h2>Needs you ({{ blocked|length }})</h2>
+          {% for b in blocked %}
+            <div class="blocked-row">
+              {% if b.kind == 'trust' %}
+                <span class="grow"><strong>{{ b.repo }}</strong> &mdash; its folder is not trusted yet, so its server is waiting.</span>
+                <button type="button" class="primary" data-trust="{{ b.repo }}">Trust</button>
+              {% elif b.kind == 'host' %}
+                <span class="grow">Blocked host <code>{{ b.host }}</code></span>
+                <form method="post" action="/egress/add">
+                  <input type="hidden" name="host" value="{{ b.host }}">
+                  <button type="submit" class="primary">Allow</button>
+                </form>
+              {% elif b.kind == 'update' %}
+                <span class="grow">An update is available.</span>
+                <form method="post" action="/update/apply"
+                      data-confirm="Update to the latest version and restart the container? Every Remote Control server and terminal session in it stops and comes back up.">
+                  <button type="submit" class="primary">Update &amp; restart</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
     <section id="repos">
       <div class="section-head">
         <h2>Repositories</h2>
@@ -14,66 +42,81 @@
           of {{ sessions|length }} running</span>
         {% endif %}
       </div>
-      {% if not sessions %}
-        <p class="empty">No repositories configured yet. Run <code>clone-repo owner/repo</code>
-        from a terminal session (or <code>docker exec -it claude-dev clone-repo owner/repo</code>
-        from the host), or clone a git repo into <code>/workspace</code> yourself and run
-        <code>rescan-repos</code>.</p>
+      {% if not sessions and not pending_adds %}
+        <p class="empty">No repositories yet. Paste a GitHub repo or org link in the box above,
+        or ask Claude to run <code>add-repo owner/repo</code> from any session. (From a terminal:
+        <code>add-repo owner/repo</code>; for a repo you cloned yourself into
+        <code>/workspace</code>, run <code>rescan-repos</code>.)</p>
       {% endif %}
-      <div class="grid">
+      {% if sessions %}
+        <div class="bulk" id="bulk">
+          <label class="check"><input type="checkbox" id="sel-all" aria-label="Select all repos"> <span id="sel-count">All</span></label>
+          <span class="bulk-actions">
+            <button type="button" data-bulk="start">Start</button>
+            <button type="button" data-bulk="stop">Stop</button>
+            <button type="button" data-bulk="restart">Restart</button>
+            <button type="button" data-bulk="pull">Pull latest</button>
+            <button type="button" data-bulk="remove" class="quiet danger">Remove</button>
+          </span>
+        </div>
+      {% endif %}
+      <div class="list repo-list"{% if pending_adds|selectattr('state', 'in', ['queued', 'cloning'])|list %} data-pending="1"{% endif %}>
+        {% for p in pending_adds %}
+          <div class="row">
+            <span class="sel-spacer"></span>
+            <div class="grow">
+              <div class="title">{{ p.slug }}</div>
+              {% if p.state == 'failed' %}
+                <div class="muted bad">{{ p.message or 'See the add log.' }}</div>
+              {% elif p.message %}
+                <div class="muted">{{ p.message }}</div>
+              {% endif %}
+            </div>
+            {% if p.state == 'failed' %}
+              <span class="pill FATAL">Failed</span>
+              <button type="button" data-dismiss-add="{{ p.name }}">Dismiss</button>
+            {% elif p.state == 'done' %}
+              <span class="pill RUNNING">Added</span>
+            {% else %}
+              <span class="pill STARTING">{{ 'Queued' if p.state == 'queued' else 'Cloning' }}</span>
+            {% endif %}
+          </div>
+        {% endfor %}
         {% for s in sessions %}
           {% set stopped = s.status in ('STOPPED', 'EXITED', 'FATAL', 'BACKOFF') %}
-          <article class="card">
-            <div class="card-head">
+          <div class="row repo">
+            <input type="checkbox" class="sel" value="{{ s.repo }}" aria-label="Select {{ s.repo }}">
+            <div class="grow">
               <div class="title">{{ s.repo }}</div>
-              {% if s.needs_approval %}
-                <span class="pill APPROVAL">Needs approval</span>
-              {% else %}
-                <span class="pill {{ s.status }}">{{ s.status|capitalize }}</span>
-              {% endif %}
+              <div class="muted">
+                {% if s.git %}{{ s.git.branch }}{% if s.git.changed %} &middot; {{ s.git.changed }} changed{% else %} &middot; clean{% endif %}{% endif %}
+                {% if s.worktrees %} &middot; {{ s.worktrees }} worktree{{ '' if s.worktrees == 1 else 's' }}{% endif %}
+              </div>
             </div>
-            {% if s.worktrees is not none %}
-              <div class="muted">{{ s.worktrees }} worktree{{ '' if s.worktrees == 1 else 's' }}</div>
-            {% endif %}
             {% if s.needs_approval %}
-              <div class="muted">In a terminal, run <code>approve-repo {{ s.repo }}</code></div>
-            {% elif stopped %}
-              <div class="muted">Server is not running.</div>
-            {% elif s.url %}
-              <a class="btn primary" href="{{ s.url }}" target="_blank" rel="noopener">Open in Claude</a>
-              <details data-key="qr-{{ s.repo }}">
-                <summary>Show QR code</summary>
+              <span class="pill APPROVAL">Needs trust</span>
+              <button type="button" class="primary" data-trust="{{ s.repo }}">Trust</button>
+            {% else %}
+              <span class="pill {{ s.status }}">{{ s.status|capitalize }}</span>
+              {% if s.url and not stopped %}
+                <a class="btn primary" href="{{ s.url }}" target="_blank" rel="noopener">Claude</a>
+              {% elif stopped %}
+                <form method="post" action="/session/{{ s.repo }}/start"><button type="submit" class="primary">Start</button></form>
+              {% else %}
+                <span class="muted">starting&hellip;</span>
+              {% endif %}
+            {% endif %}
+            {% if terminal_enabled %}
+              <button type="button" data-open="term" data-session="{{ s.repo }}" data-folder="/workspace/{{ s.repo }}" title="Terminal in {{ s.repo }}">&#9000;</button>
+            {% endif %}
+            <button type="button" data-open="files" data-path="{{ s.repo }}" title="Files in {{ s.repo }}">&#128448;</button>
+            {% if s.url and not stopped and not s.needs_approval %}
+              <details class="qr-inline" data-key="qr-{{ s.repo }}">
+                <summary class="btn">QR</summary>
                 <img class="qr" src="/qr/{{ s.repo }}.png" alt="QR code for {{ s.repo }}">
               </details>
-            {% else %}
-              <div class="muted">Waiting for session URL&hellip;</div>
             {% endif %}
-            <div class="actions">
-              <button type="button" data-open="files" data-path="{{ s.repo }}">Files</button>
-              {% if terminal_enabled %}
-                <button type="button" data-open="term" data-session="{{ s.repo }}"
-                        data-folder="/workspace/{{ s.repo }}">Terminal</button>
-              {% endif %}
-              {% if stopped %}
-                <form method="post" action="/session/{{ s.repo }}/start">
-                  <button type="submit" class="primary">Start</button>
-                </form>
-              {% else %}
-                <form method="post" action="/session/{{ s.repo }}/restart"
-                      data-confirm="Restart the {{ s.repo }} server? This affects every session in the repo.">
-                  <button type="submit">Restart</button>
-                </form>
-                <form method="post" action="/session/{{ s.repo }}/stop"
-                      data-confirm="Stop the {{ s.repo }} server? Every session in the repo stops responding.">
-                  <button type="submit">Stop</button>
-                </form>
-              {% endif %}
-              <form method="post" action="/session/{{ s.repo }}/remove" class="push"
-                    data-confirm="Remove {{ s.repo }} from this list? Stops its server, and every session in it, and hides it here. The ./workspace/{{ s.repo }} folder is left untouched. Edit workspace/.devtools/removed-repos.txt to bring it back.">
-                <button type="submit" class="quiet danger">Remove</button>
-              </form>
-            </div>
-          </article>
+          </div>
         {% endfor %}
       </div>
     </section>

@@ -319,6 +319,7 @@
   function busy() {
     var a = document.activeElement;
     if (a && dash.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { return true; }
+    if (dash.querySelector('.sel:checked')) { return true; }   // keep a selection while the list refreshes
     return Array.prototype.some.call(dash.querySelectorAll('textarea, input[type=text]'), function (n) { return n.value; });
   }
 
@@ -339,6 +340,61 @@
       scroller.scrollTop = top;
     }).catch(function () { /* container restarting; next tick */ });
   }
+
+  /* ---------- bulk actions and trust ---------- */
+  var allSel = function () { return Array.prototype.map.call(dash.querySelectorAll('.sel'), function (n) { return n.value; }); };
+  var chosen = function () { return Array.prototype.map.call(dash.querySelectorAll('.sel:checked'), function (n) { return n.value; }); };
+
+  function updateSelection() {
+    var n = chosen().length, total = allSel().length;
+    var label = $('sel-count'), master = $('sel-all');
+    if (label) { label.textContent = n ? n + ' selected' : 'All'; }
+    if (master) { master.checked = n > 0 && n === total; master.indeterminate = n > 0 && n < total; }
+  }
+  dash.addEventListener('change', function (e) {
+    if (e.target.id === 'sel-all') {
+      Array.prototype.forEach.call(dash.querySelectorAll('.sel'), function (b) { b.checked = e.target.checked; });
+    }
+    if (e.target.id === 'sel-all' || e.target.classList.contains('sel')) { updateSelection(); }
+  });
+
+  var ING = { start: 'Starting', stop: 'Stopping', restart: 'Restarting', pull: 'Pulling', remove: 'Removing' };
+  var VERB = { start: 'Started', stop: 'Stopped', restart: 'Restarted', pull: 'Pulled', remove: 'Removed' };
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-trust]');
+    if (t && dash.contains(t)) {
+      t.disabled = true;
+      addSay('Trusting ' + t.dataset.trust + '\u2026');
+      postJSON('/repos/' + encodeURIComponent(t.dataset.trust) + '/trust', {})
+        .then(function () { addSay('Trusted ' + t.dataset.trust + '; its server is restarting.'); return refreshDashboard(true); })
+        .catch(function (err) { addSay(err.message, true); t.disabled = false; });
+      return;
+    }
+    var b = e.target.closest('[data-bulk]');
+    if (!b || !dash.contains(b)) { return; }
+    var action = b.dataset.bulk, names = chosen(), everything = names.length === 0;
+    if (everything) {
+      if (action === 'remove') { addSay('Tick the repos to remove first.', true); return; }
+      names = allSel();
+    }
+    var what = names.length + ' repo' + (names.length === 1 ? '' : 's');
+    if ((action === 'stop' || action === 'restart' || action === 'remove') &&
+        !confirm(action.charAt(0).toUpperCase() + action.slice(1) + ' ' + what + (action === 'remove' ? '? Their folders are left untouched.' : '? Every session in them is interrupted.'))) { return; }
+    addSay(ING[action] + ' ' + what + '\u2026');
+    postJSON('/repos/bulk', { action: action, names: names }).then(function (d) {
+      var failed = d.results.filter(function (r) { return !r.ok; });
+      addSay(VERB[action] + ' ' + (d.results.length - failed.length) + ' of ' + d.results.length + '.' +
+        (failed.length ? ' Failed: ' + failed.map(function (r) { return r.name + (r.message ? ' (' + r.message + ')' : ''); }).join(', ') : ''), failed.length > 0);
+      return refreshDashboard(true).then(function () {
+        failed.forEach(function (r) {
+          var box = dash.querySelector('.sel[value="' + CSS.escape(r.name) + '"]');
+          if (box) { box.checked = true; }
+        });
+        updateSelection();
+        loadShell();
+      });
+    }).catch(function (err) { addSay(err.message, true); });
+  });
 
   /* ---------- Back / Forward ----------
      The browser's Back button walks through tabs and folders instead of
@@ -394,6 +450,115 @@
     });
   }
 
+  /* ---------- add by link ---------- */
+  var addForm = $('add-form'), addInput = $('add-input'), addMsg = $('add-msg'), picker = $('org-picker');
+  var pollTimer = null;
+
+  function addSay(text, bad) { addMsg.textContent = text || ''; addMsg.className = bad ? 'bad' : 'muted'; }
+
+  function pollWhilePending() {
+    clearTimeout(pollTimer);
+    var tick = function () {
+      refreshDashboard(true).then(function () {
+        if (dash.querySelector('[data-pending="1"]')) { pollTimer = setTimeout(tick, 2500); } else { loadShell(); }
+      });
+    };
+    pollTimer = setTimeout(tick, 800);
+  }
+
+  function postJSON(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { throw new Error(d.error || r.statusText); } return d; }); });
+  }
+
+  function started(d) {
+    var n = d.started.length;
+    addSay(n ? 'Adding ' + n + ' repo' + (n === 1 ? '' : 's') + '\u2026' : 'Already being added.');
+    picker.hidden = true; picker.textContent = '';
+    refreshDashboard(true);
+    pollWhilePending();
+  }
+
+  function showPicker(d) {
+    picker.textContent = '';
+    picker.hidden = false;
+    var todo = d.repos.filter(function (r) { return !r.present; });
+    var head = document.createElement('div');
+    head.className = 'picker-head';
+    var title = document.createElement('strong');
+    title.textContent = d.owner + ' \u2014 ' + d.repos.length + ' repos' + (d.repos.length - todo.length ? ' (' + (d.repos.length - todo.length) + ' already here)' : '');
+    var filter = document.createElement('input');
+    filter.type = 'text'; filter.placeholder = 'Filter\u2026'; filter.setAttribute('aria-label', 'Filter repos');
+    head.append(title, filter);
+    var list = document.createElement('div');
+    list.className = 'picker-list';
+    var boxes = [];
+    d.repos.forEach(function (r) {
+      var label = document.createElement('label');
+      label.className = 'picker-row';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.disabled = r.present; cb.dataset.name = r.name; cb.dataset.archived = r.archived ? '1' : '';
+      var text = document.createElement('span');
+      text.textContent = r.name + (r.private ? ' \uD83D\uDD12' : '') + (r.fork ? ' (fork)' : '') + (r.archived ? ' (archived)' : '') + (r.present ? ' \u2014 already here' : '');
+      var desc = document.createElement('small');
+      desc.className = 'muted'; desc.textContent = r.description;
+      label.append(cb, text, desc);
+      label.dataset.search = (r.name + ' ' + r.description).toLowerCase();
+      list.append(label);
+      boxes.push(cb);
+    });
+    var go = document.createElement('button');
+    go.type = 'button'; go.className = 'primary';
+    var count = function () {
+      var n = boxes.filter(function (b) { return b.checked; }).length;
+      go.textContent = 'Add selected (' + n + ')'; go.disabled = n === 0;
+    };
+    var visible = function () { return boxes.filter(function (b) { return !b.disabled && !b.dataset.archived && !b.closest('label').hidden; }); };
+    var all = document.createElement('button');
+    all.type = 'button'; all.textContent = 'Select all shown';
+    all.addEventListener('click', function () { visible().forEach(function (b) { b.checked = true; }); count(); });
+    var none = document.createElement('button');
+    none.type = 'button'; none.textContent = 'Clear';
+    none.addEventListener('click', function () { boxes.forEach(function (b) { b.checked = false; }); count(); });
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'quiet'; cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', function () { picker.hidden = true; picker.textContent = ''; addSay(''); });
+    filter.addEventListener('input', function () {
+      var q = filter.value.toLowerCase();
+      list.querySelectorAll('label').forEach(function (l) { l.hidden = q && l.dataset.search.indexOf(q) < 0; });
+    });
+    list.addEventListener('change', count);
+    go.addEventListener('click', function () {
+      var names = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.dataset.name; });
+      if (names.length > 20 && !confirm('Clone ' + names.length + ' repos from ' + d.owner + '? Each gets its own Claude server.')) { return; }
+      go.disabled = true;
+      postJSON('/repos/add-selected', { owner: d.owner, names: names }).then(started).catch(function (err) { addSay(err.message, true); go.disabled = false; });
+    });
+    var bar = document.createElement('div');
+    bar.className = 'actions';
+    bar.append(go, all, none, cancel);
+    picker.append(head, list, bar);
+    count();
+    addSay('Pick the repos to add. Their owner will be trusted, so they start without the trust prompt.');
+  }
+
+  addForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = addInput.value.trim();
+    if (!text) { return; }
+    addSay('Looking\u2026');
+    postJSON('/repos/add', { text: text }).then(function (d) {
+      addInput.value = '';
+      if (d.kind === 'org') { showPicker(d); } else { started(d); }
+    }).catch(function (err) { addSay(err.message, true); });
+  });
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dismiss-add]');
+    if (!b) { return; }
+    fetch('/repos/pending/' + encodeURIComponent(b.dataset.dismissAdd) + '/dismiss', { method: 'POST' }).then(function () { refreshDashboard(true); });
+  });
+
   /* ---------- boot ---------- */
   window.addEventListener('beforeunload', function (e) {
     if (Object.keys(live).some(function (k) { return live[k].dirty; })) { e.preventDefault(); e.returnValue = ''; }
@@ -426,6 +591,7 @@
     initHistory();
     takeDocked();
     setInterval(function () { refreshDashboard(false); loadShell(); }, 15000);
+    if (dash.querySelector('[data-pending="1"]')) { pollWhilePending(); }
   }
   renderTabs();
   loadShell();

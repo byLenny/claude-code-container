@@ -24,6 +24,16 @@
     <div id="backdrop"></div>
     <div id="panels">
       <section class="tabpanel" id="p-dashboard" data-id="dashboard" role="tabpanel">
+        <div class="wrap" id="addbar">
+          <form id="add-form" autocomplete="off">
+            <input type="text" id="add-input" inputmode="url" autocapitalize="off" spellcheck="false"
+                   placeholder="Paste a GitHub repo or org link, or owner/repo"
+                   aria-label="Add repositories by link">
+            <button type="submit" class="primary">Add</button>
+          </form>
+          <div id="add-msg" role="status"></div>
+          <div id="org-picker" hidden></div>
+        </div>
         <main class="wrap" id="live">
 {% include "dashboard.html" %}
         </main>

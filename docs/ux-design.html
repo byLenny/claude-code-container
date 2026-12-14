@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>claude-dev — product / UX design (draft)</title>
+<style>
+body{margin:0 auto;max-width:1100px;padding:24px;background:#f3f3f1;color:#222;font:14px/1.5 system-ui,sans-serif}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:42px 0 6px;border-top:2px solid #222;padding-top:14px}h3{font-size:14px;margin:18px 0 4px}
+p,li{max-width:84ch}.sub{color:#555;margin:0 0 14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:#fff;border:1.5px solid #333;border-radius:6px;padding:10px 12px}.card h3{margin-top:0}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:8px 0 14px}
+.step{background:#fff;border:1.5px solid #333;border-radius:6px;padding:6px 9px;font-size:13px;max-width:200px}
+.step.new{background:#e5f3df;border-color:#3a7d2a}.step.pain{background:#fde4e0;border-color:#b3382a}
+.arrow{align-self:center;font-weight:700}
+.legend span{display:inline-block;padding:1px 8px;border:1.5px solid #333;border-radius:4px;margin-right:6px;font-size:12px}
+.wf{background:#fff;border:2px solid #333;border-radius:6px;font:12px/1.35 ui-monospace,Menlo,monospace;overflow:hidden}
+.row{display:flex}.col{display:flex;flex-direction:column}
+.tabs{display:flex;background:#e4e4e0;border-bottom:2px solid #333;gap:2px;padding:4px 4px 0}
+.tab{padding:5px 10px;border:1.5px solid #333;border-bottom:0;border-radius:6px 6px 0 0;background:#d2d2cc;white-space:nowrap}.tab.on{background:#fff;font-weight:700}
+.side{width:150px;border-right:2px solid #333;padding:8px;background:#fafaf8;flex:none}.side div{padding:2px 6px;border-radius:4px}.side .sel{background:#ffe9b8}.side b{display:block;margin:8px 0 3px;color:#666;font-size:11px;text-transform:uppercase}
+.main{flex:1;padding:10px;min-width:0}
+.box{border:1.5px solid #333;border-radius:4px;padding:6px 8px;margin:5px 0}.dash{border-style:dashed;color:#666}
+.alert{border:2px solid #b3382a;background:#fde4e0;border-radius:4px;padding:6px 8px;margin:5px 0}
+.ok{border:1.5px solid #3a7d2a;background:#e5f3df;border-radius:4px;padding:6px 8px;margin:5px 0}
+.btn{display:inline-block;border:1.5px solid #333;border-radius:4px;padding:0 7px;margin-right:4px;background:#f6f6f3}.btn.p{background:#ffd78a}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.phone{width:270px;flex:none}.pair{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.note{background:#fff7d6;border:1.5px dashed #a80;padding:8px 11px;margin:10px 0;border-radius:4px}
+table{border-collapse:collapse;background:#fff}td,th{border:1.5px solid #333;padding:5px 9px;text-align:left;vertical-align:top;font-size:13px}th{background:#e4e4e0}
+</style></head><body>
+<h1>claude-dev — product / UX design (revision 2)</h1>
+<p class="sub">Draft for review. Not built. Revised after your feedback: <b>no task tracking</b>, repos are added <b>by Claude</b> or by <b>pasting a link</b>, everything is managed <b>flat and all at once</b>, and the UI is only a <b>support tool</b> for what a phone or the Claude app can't do.</p>
+
+<h2>1. What changed since the first draft</h2>
+<table><tr><th>You said</th><th>So the design now…</th></tr>
+<tr><td>We don't need to keep track of tasks</td><td>Drops task review, the activity log and the repo-page “Board” box. The Agent board is proposed for <b>retirement</b> (see questions).</td></tr>
+<tr><td>Repos should be added automatically by Claude, or by posting a link to an org or repo in the UI</td><td>Adds two entry points: an <b>add-by-link bar</b> (repo or org URL) and an <b>add-repo command for Claude</b>, like <code>add-package</code>. No form, no terminal.</td></tr>
+<tr><td>Manage all at once; little structure</td><td>Replaces Home + per-repo pages with <b>one flat workspace list</b> with bulk actions. No hierarchy to navigate.</td></tr>
+<tr><td>The UI is only there to support work because of other limitations</td><td>The UI becomes a thin <b>toolbox</b>: connect (QR / Open in Claude), terminal, files, upload, edit, unblock. Anything that isn't one of those moves into a small Settings menu.</td></tr></table>
+
+<h2>2. What the UI is for (and isn't)</h2>
+<div class="cols">
+ <div class="card"><h3>Is for: limits of the Claude app</h3><ul><li>Get a repo available to Claude and open it from my phone (link / QR)</li><li>Upload, view and edit files; run a command</li><li>Unblock Claude: trust prompt, blocked host, needed tool</li><li>Keep the box current (update) and see that it's alive</li></ul></div>
+ <div class="card"><h3>Isn't for</h3><ul><li>Tracking work, tasks or history</li><li>Organising repos into projects or groups</li><li>Duplicating what the Claude app already shows (session status, conversations)</li></ul></div>
+ <div class="card"><h3>Shape</h3><p>One flat page: <b>add bar</b> on top, <b>one list of every repo</b>, a <b>“blocked” strip</b> only when something needs you, and the tabs already built (terminals, files, editors). Settings tucked behind a ⚙.</p></div>
+</div>
+
+<h2>3. Key flows</h2>
+<p class="legend"><span style="background:#e5f3df;border-color:#3a7d2a">new</span><span style="background:#fde4e0;border-color:#b3382a">needs a terminal today</span></p>
+
+<h3>A. Add by pasting a link</h3>
+<div class="flow"><div class="step pain">Terminal: <code>clone-repo owner/repo</code>, then <code>approve-repo</code></div></div>
+<div class="flow">
+ <div class="step new">Paste a link in the add bar: <code>github.com/owner/repo</code>, <code>owner/repo</code>, or an org / user link</div><span class="arrow">→</span>
+ <div class="step new"><b>Repo link:</b> clones straight away; row appears with a progress dot</div><span class="arrow">→</span>
+ <div class="step new"><b>Org link:</b> list of the org's repos (needs <code>GH_TOKEN</code>) with search + checkboxes; “Add selected” or “Add all (N)”</div><span class="arrow">→</span>
+ <div class="step new">Rows turn green when cloned; Claude server starts (or on first open, see questions)</div></div>
+
+<h3>B. Claude adds a repo itself</h3>
+<div class="flow">
+ <div class="step">In a session I say: “look at owner/other-repo too”</div><span class="arrow">→</span>
+ <div class="step new">Claude runs <code>add-repo owner/other-repo</code> (managed rule tells it to, same pattern as <code>add-package</code>; no approval step)</div><span class="arrow">→</span>
+ <div class="step new">Clone → rescan → supervisor picks it up automatically; the row shows up in the list within seconds</div><span class="arrow">→</span>
+ <div class="step new">Claude can read it straight away (same filesystem); I can open it in the app later</div></div>
+<div class="note"><b>The one real trade-off:</b> Claude Code asks you to <i>trust</i> a newly cloned folder before running its hooks / project settings. Fully automatic means skipping that prompt for repos that came from a link. Proposal: auto-trust repos whose <b>owner is on a “trusted owners” list</b> (filled automatically with the owners of links you paste, plus your own account); anything else shows up as a one-tap <b>Trust</b> button in the blocked strip.</div>
+
+<h3>C. Manage everything at once</h3>
+<div class="flow">
+ <div class="step new">Select all / some rows (or none = “all”)</div><span class="arrow">→</span>
+ <div class="step new">Bulk bar: <b>Start</b> · <b>Stop</b> · <b>Restart</b> · <b>Pull latest</b> · <b>Remove</b></div><span class="arrow">→</span>
+ <div class="step new">One result line: “12 pulled, 1 failed (dirty tree: api)”, failed ones stay selected</div></div>
+
+<h3>D. Something blocks Claude</h3>
+<div class="flow">
+ <div class="step">Push: “needs input”</div><span class="arrow">→</span>
+ <div class="step new">Open the UI: a red strip lists only what is blocked, each with its fix button: <b>Trust</b> · <b>Allow host</b> · <b>Update</b></div><span class="arrow">→</span>
+ <div class="step new">Strip disappears when empty; nothing is logged or tracked</div></div>
+
+<h2>4. Wireframes</h2>
+
+<h3>Workspace — desktop (the whole product, basically)</h3>
+<div class="wf col">
+ <div class="tabs"><span class="tab on">▦ Workspace</span><span class="tab">⌨ main ✕</span><span class="tab">🗀 api ✕</span><span class="tab">✎ app.py ✕</span><span class="tab" style="margin-left:auto">⚙</span></div>
+ <div class="main" style="min-height:360px">
+  <div class="box" style="display:flex;gap:6px;align-items:center"><span style="flex:1;color:#666">🔗 Paste a repo or org link, or owner/repo …</span><span class="btn p">Add</span></div>
+  <div class="alert"><b>Blocked (2)</b> &nbsp; payments: new folder, not trusted <span class="btn p">Trust</span> &nbsp; api: host <code>registry.foo.io</code> <span class="btn p">Allow</span><span class="btn">Ignore</span></div>
+  <div style="margin:8px 0"><span class="btn">☑ All</span> <span style="color:#666">3 selected</span> &nbsp; <span class="btn">Start</span><span class="btn">Stop</span><span class="btn">Restart</span><span class="btn">Pull latest</span><span class="btn">Remove</span></div>
+  <div class="box" style="padding:0">
+   <div class="row" style="padding:6px 8px;border-bottom:1px solid #ccc"><span style="width:22px">☑</span><span style="flex:1"><b>my-app</b> <span style="color:#666">· 2 worktrees · main · clean</span></span><span style="width:70px">● running</span><span class="btn p">Claude</span><span class="btn">QR</span><span class="btn">⌨</span><span class="btn">🗀</span></div>
+   <div class="row" style="padding:6px 8px;border-bottom:1px solid #ccc"><span style="width:22px">☑</span><span style="flex:1"><b>api</b> <span style="color:#666">· main · 2 behind</span></span><span style="width:70px">● running</span><span class="btn p">Claude</span><span class="btn">QR</span><span class="btn">⌨</span><span class="btn">🗀</span></div>
+   <div class="row" style="padding:6px 8px;border-bottom:1px solid #ccc"><span style="width:22px">☑</span><span style="flex:1"><b>docs</b> <span style="color:#666">· main · clean</span></span><span style="width:70px">○ stopped</span><span class="btn">Start</span><span class="btn">⌨</span><span class="btn">🗀</span></div>
+   <div class="row" style="padding:6px 8px"><span style="width:22px">☐</span><span style="flex:1"><b>payments</b> <span style="color:#666">· cloned by Claude 2 min ago</span></span><span style="width:70px">… needs trust</span><span class="btn">⌨</span><span class="btn">🗀</span></div>
+  </div>
+ </div>
+</div>
+
+<h3>Add by org link</h3>
+<div class="wf col" style="max-width:640px"><div class="main">
+ <div class="box">🔗 <code>https://github.com/acme</code> &nbsp; <span class="btn p">Add</span></div>
+ <b>acme — 37 repos</b> <span style="color:#666">(5 already here)</span> &nbsp; <span class="box" style="display:inline-block;padding:0 8px">🔍 filter …</span>
+ <div class="box" style="padding:4px 8px">☑ api &nbsp; ☑ web &nbsp; ☐ infra &nbsp; ☐ docs &nbsp; ☐ legacy-tool (archived) &nbsp; ☐ … <span style="color:#666">scrolls</span></div>
+ <span class="btn p">Add selected (2)</span><span class="btn">Add all 32</span><span class="btn">Cancel</span>
+</div></div>
+
+<h3>Phone</h3>
+<div class="pair">
+ <div class="wf phone col"><div class="row" style="padding:6px;border-bottom:2px solid #333"><span>☰</span><b style="flex:1">&nbsp;Workspace</b><span>⚙</span></div><div style="padding:8px"><div class="box">🔗 Paste a link …</div><div class="alert"><b>Blocked (1)</b><br>payments not trusted <span class="btn p">Trust</span></div><div class="box"><b>my-app</b> ● <br><span class="btn p">Claude</span><span class="btn">⌨</span><span class="btn">🗀</span></div><div class="box"><b>api</b> ● <br><span class="btn p">Claude</span><span class="btn">⌨</span><span class="btn">🗀</span></div><div class="box"><b>docs</b> ○ <span class="btn">Start</span></div><div class="box dash">Long-press a row to select · bulk bar appears</div></div></div>
+ <div class="wf phone col"><div class="row" style="padding:6px;border-bottom:2px solid #333"><span>✕</span><b style="flex:1">&nbsp;3 selected</b></div><div style="padding:8px"><div class="box">☑ my-app</div><div class="box">☑ api</div><div class="box">☑ docs</div><br><span class="btn p">Pull latest</span><span class="btn">Restart</span><br><br><span class="btn">Stop</span><span class="btn">Remove</span></div></div>
+ <div class="wf phone col"><div class="row" style="padding:6px;border-bottom:2px solid #333"><span>✕</span><b style="flex:1">&nbsp;⚙ Settings</b></div><div style="padding:8px"><div class="box">Network allowlist ›</div><div class="box">Tools (packages) ›</div><div class="box">Notifications ›</div><div class="box">Trusted owners ›</div><div class="box">Agent config ›</div><div class="box">Update · v1.4 · 2 new ›</div></div></div>
+</div>
+
+<h2>5. Principles</h2>
+<ol><li><b>Support, not centre.</b> The Claude app is where the work happens; this page only fills its gaps.</li><li><b>Flat.</b> One list, no projects, no per-repo sub-pages. Bulk actions work on any selection or on everything.</li><li><b>Automatic by default.</b> Repos arrive via Claude or a pasted link; the only prompts are for genuine safety decisions, and each is one tap.</li><li><b>No bookkeeping.</b> No tasks, no history, no inbox that has to be emptied. A blocked item exists only while it blocks.</li><li><b>Phone parity.</b> Everything above works one-handed.</li></ol>
+
+<h2>6. Suggested order of work</h2>
+<table><tr><th>#</th><th>Slice</th><th>Notes</th></tr>
+<tr><td>1</td><td><b>Add-by-link</b> for a repo URL + <code>add-repo</code> command for Claude, with automatic rescan</td><td>Reuses <code>clone-repo</code> / <code>rescan-repos</code>; biggest friction removed</td></tr>
+<tr><td>2</td><td><b>Flat workspace list</b> replacing the dashboard sections: row actions + selection + bulk bar</td><td>Reuses existing start/stop/restart; “Pull latest” is new</td></tr>
+<tr><td>3</td><td><b>Blocked strip</b> (trust, blocked host, update) + trusted-owners auto-trust</td><td>Data already exists; just surfaced in one place</td></tr>
+<tr><td>4</td><td><b>Org link</b> picker</td><td>Needs GitHub API listing via <code>GH_TOKEN</code>; paginated</td></tr>
+<tr><td>5</td><td><b>Settings</b> menu; remove Agent board</td><td>Cleanup; deletes code</td></tr></table>
+
+<h2>7. Questions for you</h2>
+<div class="note">
+<b>1. Trust policy.</b> Is “auto-trust repos from owners I've pasted or own; one-tap Trust for anything else” the right balance, or do you want Claude-added repos always trusted?<br>
+<b>2. Org links.</b> Show a pick-list (my proposal, so a 300-repo org doesn't flood the box), or clone everything in the org immediately?<br>
+<b>3. Server per repo.</b> Today every repo runs its own always-on Claude server. With many repos that's a lot of processes. Start servers <b>only when I tap “Claude”</b> (stop after idle), or keep every repo always on?<br>
+<b>4. Agent board.</b> Retire it entirely (delete the code, README section and settings), or leave it hidden for now?<br>
+<b>5. Bulk actions.</b> Is Start / Stop / Restart / Pull latest / Remove the right set? Anything you'd want “for all” that isn't there?<br>
+<b>6. Private repos.</b> Should the add bar use only <code>GH_TOKEN</code> from <code>.env</code>, or also let you paste a token in the UI?
+</div>
+</body></html>
