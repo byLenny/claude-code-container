@@ -50,7 +50,6 @@ if [ -d /agent-config ] && [ -n "$(ls -A /agent-config 2>/dev/null)" ]; then
     skills=$(find /agent-config/skills -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)
     echo "- Agent config: /agent-config ($skills skills; its rules/, agents/, commands/ are linked into ~/.claude). $([ -e /agent-config/.git ] && echo "It is a git repo: edit there, then commit and push to share a change; \`sync-agent-config\` pulls updates." || echo "Not a git repo.")"
 fi
-echo "- Agent board: dashboard task queue runs headless sessions in worktrees on branch board/<id>"
 if have playwright-mcp; then
     echo "- Headless browser: available as an MCP tool"
 else

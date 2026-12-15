@@ -211,6 +211,7 @@
   function jump(sectionId) {
     activate('dashboard');
     var node = document.getElementById(sectionId);
+    if (node && node.tagName === 'DETAILS') { node.open = true; }
     if (node) { node.scrollIntoView(); }
   }
 
@@ -218,7 +219,7 @@
     railEl.textContent = '';
     var open = function (id) { return id === active; };
     railEl.append(item('▦ Dashboard', function () { activate('dashboard'); }, { on: open('dashboard') }));
-    ['repos:Repos', terminalOn ? 'terminals:Terminals' : '', 'board:Board', 'network:Network', 'system:System'].forEach(function (s) {
+    ['repos:Repos', terminalOn ? 'terminals:Terminals' : '', 'settings:Settings'].forEach(function (s) {
       if (!s || !document.getElementById(s.split(':')[0])) { return; }
       railEl.append(item(s.split(':')[1], function () { jump(s.split(':')[0]); }, { sub: true }));
     });

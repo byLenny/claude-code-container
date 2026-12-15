@@ -142,8 +142,23 @@ auto-restarted if it crashes or the network drops for a while.
   it restores only the startup session and can't be combined with `--spawn`
   or `--capacity`.
 
-## Removing repos
+## On-demand servers
 
+By default a repo's Claude server is **not** running until you tap **Start Claude** on its
+row in the dashboard. A server that has been quiet for `IDLE_STOP_MINUTES` (default 30) is
+stopped again; tap Start Claude to bring it back. Set `REPO_SERVERS=always` in `.env` to
+start every repo's server at boot and keep it running, or `IDLE_STOP_MINUTES=0` to start on
+tap but never auto-stop. "Quiet" means no log output for a minute and no CPU used by the
+server's process tree between checks (every 60s). This is a best-effort heuristic that has
+not been verified against real Claude Code; it errs towards leaving a server running.
+
+## Settings
+
+The dashboard's **Settings** section (collapsed by default) holds the rarely used parts:
+the trusted-owners list (`workspace/.devtools/trusted-owners.txt`; add or remove owners),
+the network allowlist, and the system panel (environment, updates, agent config).
+
+## Removing repos
 The dashboard's "Remove" button on a repo's card stops its server and
 hides it from the list — it does **not** touch `./workspace/<repo>`,
 since that'd mean deleting the checkout (and any uncommitted work in it)
@@ -294,8 +309,6 @@ Things to know:
   privileges its own sandbox needs), so treat pages it opens as untrusted.
 - With the [network allowlist](#optional-network-allowlist) on, the browser
   goes through the proxy too: sites it visits must be allowlisted.
-- Agent-board tasks can't use it unless you add `mcp__playwright` to
-  `BOARD_ALLOWED_TOOLS`.
 - The Dockerfile install step was written without being run; the Playwright
   MCP version is `latest` until pinned (`PLAYWRIGHT_MCP_VERSION`).
 
@@ -310,30 +323,6 @@ are on, and how to extend each. It is registered as a Claude Code
 dashboard's **Environment** panel. It reports only yes/no and counts,
 never tokens or URLs. Run it yourself with
 `docker exec -it claude-dev /opt/scripts/environment-info.sh`.
-
-## Agent board
-
-The dashboard's **Agent board** lets you queue work per repo instead of
-starting a session by hand. Add a task (repo + prompt); a worker
-(`scripts/board-worker.py`, a supervisord program) wakes every
-`BOARD_POLL` seconds and starts the oldest queued task of each idle repo
-(one running task per repo, `BOARD_MAX_PARALLEL` overall). Each task is a
-headless `claude -p` run in its own git worktree on a new branch
-`board/<id>` under `workspace/.board-worktrees/<repo>/<id>/`, so your main
-checkout is untouched. Tasks move To do → Running → Done / Failed; you can
-view the log, cancel, retry or delete them, and pause the whole board. A
-push notification is sent on completion if `NOTIFY_URLS` is set.
-
-Nothing is pushed or merged automatically, and worktrees/branches are left
-in place for you to review (`git worktree remove` when done). Tasks are
-stored in `workspace/.devtools/board.json`. A task still running when the
-container restarts is marked failed ("interrupted"); retry it from the board.
-
-Headless runs can't answer permission prompts, so what they may do is fixed
-by `BOARD_PERMISSION_MODE` and `BOARD_ALLOWED_TOOLS` (see `.env.example`).
-The default includes `Bash`, i.e. arbitrary shell commands as `dev` inside
-the container with your `GH_TOKEN` available -- narrow it if that's too
-much. The repo must be one the dashboard lists.
 
 ## Optional: network allowlist
 
