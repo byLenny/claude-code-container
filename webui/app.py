@@ -90,6 +90,8 @@ AGENT_CONFIG_KINDS = ("skills", "rules", "agents", "commands")
 AGENT_CONFIG_SCRIPT = SCRIPTS_DIR / "sync-agent-config.sh"
 # update-self.sh --check exits with this when origin has newer commits.
 UPDATE_AVAILABLE_EXIT = 10
+TRUSTED_OWNERS_FILE = WORKSPACE / ".devtools" / "trusted-owners.txt"
+OWNER_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,38}$")
 REMOVED_REPOS_FILE = WORKSPACE / ".devtools" / "removed-repos.txt"
 # Optional egress filter (scripts/setup-egress.sh): status file written at
 # container start, the allowlist the proxy re-reads on change, and the
@@ -491,6 +493,7 @@ def dashboard_context() -> dict:
         "version": running_version(),
         "agent_config": agent_config_status(),
         "pending_adds": addrepo.pending_list(),
+        "trusted_owners": trusted_owners(),
         "blocked": blocked_items(sessions),
     }
 
@@ -553,6 +556,121 @@ def remove_session(repo: str):
         mark_repo_removed(repo)
         refresh_repo_programs()
     return redirect(url_for("index"))
+
+
+def trusted_owners() -> list[str]:
+    try:
+        lines = TRUSTED_OWNERS_FILE.read_text().splitlines()
+    except OSError:
+        return []
+    return sorted({ln.strip().lower() for ln in lines if ln.strip()})
+
+
+@app.route("/settings/owners/<action>", methods=["POST"])
+def owners_edit(action: str):
+    same_origin_or_abort()
+    owner = request.form.get("owner", "").strip().lower()
+    if action in ("add", "remove") and OWNER_RE.match(owner):
+        keep = [o for o in trusted_owners() if o != owner]
+        if action == "add":
+            keep.append(owner)
+        TRUSTED_OWNERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        TRUSTED_OWNERS_FILE.write_text("".join(f"{o}\n" for o in sorted(keep)))
+    return redirect(url_for("index"))
+
+
+# --- Idle reaper -------------------------------------------------------
+# In on-demand mode a repo's Claude server is stopped after it has been
+# quiet for IDLE_STOP_MINUTES. Best-effort heuristic, biased towards NOT
+# stopping: a server counts as active if its log was written to recently,
+# or if its process tree (server plus everything under it, read from /proc)
+# used any CPU since the last check. Unverified against real Claude Code.
+IDLE_STOP_MINUTES = int(os.environ.get("IDLE_STOP_MINUTES", "30") or 0)
+REPO_SERVERS = os.environ.get("REPO_SERVERS", "ondemand")
+_last_active: dict[str, float] = {}
+_last_ticks: dict[str, int] = {}
+
+
+def tree_cpu_ticks(root_pid: int) -> int | None:
+    """Summed utime+stime of root_pid and all its descendants, or None if
+    /proc can't be read."""
+    kids: dict[int, list[int]] = {}
+    ticks: dict[int, int] = {}
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return None
+    for ent in entries:
+        if not ent.isdigit():
+            continue
+        try:
+            raw = Path(f"/proc/{ent}/stat").read_text()
+        except OSError:
+            continue
+        # comm may contain spaces/parens: split after the last ')'
+        rest = raw[raw.rindex(")") + 2:].split()
+        pid, ppid = int(ent), int(rest[1])
+        kids.setdefault(ppid, []).append(pid)
+        ticks[pid] = int(rest[11]) + int(rest[12])
+    total, stack = 0, [root_pid]
+    while stack:
+        pid = stack.pop()
+        total += ticks.get(pid, 0)
+        stack.extend(kids.get(pid, []))
+    return total
+
+
+def reap_idle_once(now: float | None = None) -> list[str]:
+    """One pass of the idle check; returns the repos stopped."""
+    now = time.time() if now is None else now
+    stopped: list[str] = []
+    live = set()
+    for proc in get_supervisor_processes():
+        name = proc.get("name", "")
+        repo = name[len("claude-"):]
+        if not name.startswith("claude-") or repo == "terminal":
+            continue
+        if proc.get("statename") != "RUNNING":
+            continue
+        live.add(repo)
+        ticks = tree_cpu_ticks(int(proc.get("pid") or 0))
+        try:
+            log_age = now - (LOG_DIR / f"{repo}.log").stat().st_mtime
+        except OSError:
+            log_age = 0.0
+        started = float(proc.get("start") or now)
+        active = (
+            ticks is None  # can't tell: don't stop
+            or ticks != _last_ticks.get(repo, ticks)
+            or log_age < 60
+        )
+        if ticks is not None:
+            _last_ticks[repo] = ticks
+        if active or repo not in _last_active:
+            _last_active[repo] = max(_last_active.get(repo, 0), now if active else started)
+        if now - _last_active[repo] >= IDLE_STOP_MINUTES * 60:
+            supervisor_call("stopProcess", name)
+            stopped.append(repo)
+            _last_active.pop(repo, None)
+    for gone in set(_last_active) - live:
+        _last_active.pop(gone, None)
+        _last_ticks.pop(gone, None)
+    return stopped
+
+
+def _reaper_loop() -> None:
+    while True:
+        time.sleep(60)
+        try:
+            reap_idle_once()
+        except Exception:  # noqa: BLE001, S110 -- the reaper must never die
+            pass
+
+
+def start_reaper() -> None:
+    if REPO_SERVERS == "ondemand" and IDLE_STOP_MINUTES > 0:
+        threading.Thread(target=_reaper_loop, daemon=True).start()
+
 
 
 def same_origin_or_abort() -> None:
@@ -704,4 +822,5 @@ def agent_config_sync():
 if __name__ == "__main__":
     # threaded=True so a slow supervisor/tmux call from one tab doesn't
     # block the read-only "/" polling every other open tab is doing.
+    start_reaper()
     app.run(host="0.0.0.0", port=8080, threaded=True)

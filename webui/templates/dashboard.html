@@ -60,7 +60,7 @@
           </span>
         </div>
       {% endif %}
-      <div class="list repo-list"{% if pending_adds|selectattr('state', 'in', ['queued', 'cloning'])|list %} data-pending="1"{% endif %}>
+      <div class="list repo-list"{% if pending_adds|selectattr('state', 'in', ['queued', 'cloning'])|list or sessions|selectattr('status', 'equalto', 'STARTING')|list or sessions|selectattr('status', 'equalto', 'RUNNING')|rejectattr('url')|list %} data-pending="1"{% endif %}>
         {% for p in pending_adds %}
           <div class="row">
             <span class="sel-spacer"></span>
@@ -101,7 +101,7 @@
               {% if s.url and not stopped %}
                 <a class="btn primary" href="{{ s.url }}" target="_blank" rel="noopener">Claude</a>
               {% elif stopped %}
-                <form method="post" action="/session/{{ s.repo }}/start"><button type="submit" class="primary">Start</button></form>
+                <form method="post" action="/session/{{ s.repo }}/start"><button type="submit" class="primary">Start Claude</button></form>
               {% else %}
                 <span class="muted">starting&hellip;</span>
               {% endif %}
@@ -192,6 +192,22 @@
 
     
 
+    <details class="box settings" id="settings" data-key="settings">
+      <summary><strong>Settings</strong> <span class="muted">network, trusted owners, system</span></summary>
+      <section id="owners">
+        <div class="section-head"><h2>Trusted owners</h2></div>
+        <p class="muted">Repos from these owners (and your own account) are trusted automatically when added.</p>
+        {% for o in trusted_owners %}
+          <form method="post" action="/settings/owners/remove" class="row" data-confirm="Stop auto-trusting {{ o }}?">
+            <span class="grow"><code>{{ o }}</code></span><input type="hidden" name="owner" value="{{ o }}">
+            <button type="submit">Remove</button>
+          </form>
+        {% else %}<p class="muted">None yet. Pasting a link for an owner adds it.</p>{% endfor %}
+        <form method="post" action="/settings/owners/add" class="row">
+          <input class="grow" name="owner" placeholder="owner or org" pattern="[A-Za-z0-9][A-Za-z0-9-]*" maxlength="39" required>
+          <button type="submit">Trust owner</button>
+        </form>
+      </section>
     {% if egress %}
       <section id="network">
         <div class="section-head"><h2>Network allowlist</h2></div>
@@ -284,6 +300,8 @@
         <pre>{{ environment }}</pre>
       </details>
     </section>
+
+    </details>
 
     <footer>Refreshes every 15s, paused while you're filling in a form.</footer>
   

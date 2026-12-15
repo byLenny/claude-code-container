@@ -142,8 +142,23 @@ auto-restarted if it crashes or the network drops for a while.
   it restores only the startup session and can't be combined with `--spawn`
   or `--capacity`.
 
-## Removing repos
+## On-demand servers
 
+By default a repo's Claude server is **not** running until you tap **Start Claude** on its
+row in the dashboard. A server that has been quiet for `IDLE_STOP_MINUTES` (default 30) is
+stopped again; tap Start Claude to bring it back. Set `REPO_SERVERS=always` in `.env` to
+start every repo's server at boot and keep it running, or `IDLE_STOP_MINUTES=0` to start on
+tap but never auto-stop. "Quiet" means no log output for a minute and no CPU used by the
+server's process tree between checks (every 60s). This is a best-effort heuristic that has
+not been verified against real Claude Code; it errs towards leaving a server running.
+
+## Settings
+
+The dashboard's **Settings** section (collapsed by default) holds the rarely used parts:
+the trusted-owners list (`workspace/.devtools/trusted-owners.txt`; add or remove owners),
+the network allowlist, and the system panel (environment, updates, agent config).
+
+## Removing repos
 The dashboard's "Remove" button on a repo's card stops its server and
 hides it from the list — it does **not** touch `./workspace/<repo>`,
 since that'd mean deleting the checkout (and any uncommitted work in it)

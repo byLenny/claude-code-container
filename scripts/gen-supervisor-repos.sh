@@ -23,7 +23,18 @@ AUTHENTICATED=0
 if find "$CLAUDE_HOME" -maxdepth 1 -iname '*credential*' -o -iname '*.session*' 2>/dev/null | grep -q .; then
     AUTHENTICATED=1
 fi
-AUTOSTART=$([ "$AUTHENTICATED" -eq 1 ] && echo true || echo false)
+# REPO_SERVERS=ondemand (default): servers start when you tap "Start Claude"
+# on the dashboard (and the webui stops them again when idle). "always"
+# starts every repo's server at boot and keeps it running.
+REPO_SERVERS="${REPO_SERVERS:-ondemand}"
+case "$REPO_SERVERS" in
+    always | ondemand) ;;
+    *)
+        echo "  ! REPO_SERVERS must be 'ondemand' or 'always' -- using ondemand"
+        REPO_SERVERS=ondemand
+        ;;
+esac
+AUTOSTART=$([ "$AUTHENTICATED" -eq 1 ] && [ "$REPO_SERVERS" = always ] && echo true || echo false)
 
 # Only clear out previously-generated *repo* programs. claude-terminal.conf
 # is managed separately by gen-supervisor-terminal.sh — a blanket `rm *.conf`
@@ -69,4 +80,4 @@ EOF
     echo "  + ${repo}"
     count=$((count + 1))
 done
-echo "${count} repo server(s) configured (autostart=${AUTOSTART}, capacity=${CAPACITY})"
+echo "${count} repo server(s) configured (mode=${REPO_SERVERS}, autostart=${AUTOSTART}, capacity=${CAPACITY})"

@@ -117,4 +117,8 @@ fi
 bash "$SCRIPT_DIR/gen-supervisor-repos.sh" >/dev/null
 "${SUPERVISORCTL[@]}" reread >/dev/null
 "${SUPERVISORCTL[@]}" update >/dev/null
-echo "Done: $NAME is added and its server is starting."
+if [ "${REPO_SERVERS:-ondemand}" = always ]; then
+    echo "Done: $NAME is added and its server is starting."
+else
+    echo "Done: $NAME is added. Tap \"Start Claude\" on the dashboard when you want a session."
+fi
