@@ -190,76 +190,7 @@
       </section>
     {% endif %}
 
-    <section id="board">
-      <div class="section-head">
-        <h2>Agent board</h2>
-        <form method="post" action="/board/pause">
-          <button type="submit">{{ 'Resume board' if board.paused else 'Pause board' }}</button>
-        </form>
-      </div>
-      <p class="muted">Each task runs headless in its own git worktree (branch
-      <code>board/&lt;id&gt;</code>, one per repo at a time) and notifies you when done.
-      Nothing is pushed automatically.</p>
-      {% if board.paused %}
-        <div class="banner"><strong>Board paused.</strong> Queued tasks won't start until resumed.</div>
-      {% endif %}
-      <details class="box" data-key="new-task">
-        <summary>New task</summary>
-        <form method="post" action="/board/add" class="fields">
-          <div class="full">
-            <label for="board-repo">Repo</label>
-            <select id="board-repo" name="repo" required>
-              {% for r in repo_names %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
-            </select>
-          </div>
-          <div class="full">
-            <label for="board-prompt">Task</label>
-            <textarea id="board-prompt" name="prompt" rows="4" maxlength="4000" required
-                      placeholder="What should Claude do in this repo?"></textarea>
-          </div>
-          <button type="submit" class="primary end" {{ 'disabled' if not repo_names else '' }}>Add task</button>
-        </form>
-      </details>
-      {% set columns = [('todo', 'To do'), ('running', 'Running'), ('done', 'Done'), ('failed', 'Failed / cancelled')] %}
-      {% if board.columns.values()|map('length')|sum == 0 %}
-        <p class="empty">No tasks yet.</p>
-      {% else %}
-        <div class="board">
-          {% for key, title in columns %}
-            <div class="column{{ '' if board.columns[key] else ' is-empty' }}">
-              <h3><span>{{ title }}</span><span>{{ board.columns[key]|length }}</span></h3>
-              {% for t in board.columns[key] %}
-                <div class="task">
-                  <div class="title">{{ t.repo }}{% if key == 'failed' %} <span class="muted">&middot; {{ t.status }}</span>{% endif %}</div>
-                  <div class="prompt">{{ t.prompt }}</div>
-                  {% if t.branch %}<div class="meta">branch {{ t.branch }}<br>{{ t.worktree }}</div>{% endif %}
-                  {% if t.cancel_requested %}<div class="meta">cancelling&hellip;</div>{% endif %}
-                  <div class="actions">
-                    {% if key != 'todo' %}<a class="btn" href="/board/{{ t.id }}/log" target="_blank">Log</a>{% endif %}
-                    {% if key in ('todo', 'running') %}
-                      <form method="post" action="/board/{{ t.id }}/cancel" class="push"
-                            data-confirm="Cancel this task?">
-                        <button type="submit" class="quiet danger">Cancel</button>
-                      </form>
-                    {% else %}
-                      {% if key == 'failed' %}
-                        <form method="post" action="/board/{{ t.id }}/retry"><button type="submit">Retry</button></form>
-                      {% endif %}
-                      <form method="post" action="/board/{{ t.id }}/delete" class="push"
-                            data-confirm="Delete this task from the board?">
-                        <button type="submit" class="quiet danger">Delete</button>
-                      </form>
-                    {% endif %}
-                  </div>
-                </div>
-              {% else %}
-                <div class="none">Nothing here</div>
-              {% endfor %}
-            </div>
-          {% endfor %}
-        </div>
-      {% endif %}
-    </section>
+    
 
     {% if egress %}
       <section id="network">
