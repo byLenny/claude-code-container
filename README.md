@@ -98,7 +98,7 @@ container — no host-side git needed:
 
 ```bash
 docker exec -it claude-dev list-repos              # see what you have access to
-docker exec -it claude-dev add-repo owner/repo      # clone + trust + start its session
+docker exec -it claude-dev add-repo owner/repo      # clone + trust (start it from the dashboard)
 docker exec -it claude-dev clone-repo owner/repo    # older command, no auto-trust
 docker exec -it claude-dev clone-repo owner/repo my-custom-name
 ```
