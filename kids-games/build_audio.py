@@ -69,12 +69,37 @@ for a, b, r in MIX_PAIRS:
         f"{cap(COLORS[a][0])} och {COLORS[b][0]} blir {COLORS[r][0]}!",
         f"{cap(COLORS[a][1])} and {COLORS[b][1]} make {COLORS[r][1]}!")
 
-# Further slices append their lines below (tower, count, shadow).
-try:
-    from lines_more import add_more
-    add_more(add, cap)
-except ImportError:
-    pass
+# --- tower
+add("tower_intro", "Bygg ett högt torn! Dra en bit och släpp den.",
+    "Build a tall tower! Drag a piece and let go.")
+add("tower_goal", "Bygg upp till den streckade linjen!", "Build up to the dotted line!")
+add("tower_turn", "Tryck på en bit för att vrida den.", "Tap a piece to turn it.")
+add("tower_win", "Vilket högt torn! Hurra!", "What a tall tower! Hooray!")
+add("tower_fall", "Hoppsan! Nu bygger vi igen!", "Oops! Let's build again!")
+
+# --- counting
+NUMS = [("ett", "one"), ("två", "two"), ("tre", "three"), ("fyra", "four"), ("fem", "five"),
+        ("sex", "six"), ("sju", "seven"), ("åtta", "eight"), ("nio", "nine"), ("tio", "ten")]
+for k, (sv, en) in enumerate(NUMS, 1):
+    add(f"n_{k}", cap(sv) + ".", cap(en) + ".")
+    add(f"count_win_{k}", f"Ja! Det är {sv}!", f"Yes! There {'is' if k == 1 else 'are'} {en}!")
+add("count_how", "Hur många var det?", "How many were there?")
+# id: (Swedish definite, Swedish plural, English definite, English plural)
+ITEMS = {
+    "cat": ("katten", "katter", "the cat", "cats"),
+    "dog": ("hunden", "hundar", "the dog", "dogs"),
+    "chick": ("kycklingen", "kycklingar", "the chick", "chicks"),
+    "fish": ("fisken", "fiskar", "the fish", "fish"),
+    "frog": ("grodan", "grodor", "the frog", "frogs"),
+    "apple": ("äpplet", "äpplen", "the apple", "apples"),
+    "car": ("bilen", "bilar", "the car", "cars"),
+}
+for key, (dsv, psv, den, pen) in ITEMS.items():
+    if key != "car":
+        add(f"count_ask_{key}", f"Hur många {psv} är det? Tryck på dem och räkna!",
+            f"How many {pen} are there? Tap them and count!")
+    add(f"sh_ask_{key}", f"Var är skuggan av {dsv}?", f"Where is the shadow of {den}?")
+    add(f"sh_win_{key}", f"Ja! Det är {dsv}!", f"Yes! It is {den}!")
 
 
 CA_BUNDLE = "/root/.ccr/ca-bundle.crt"

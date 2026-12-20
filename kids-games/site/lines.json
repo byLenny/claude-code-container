@@ -114,5 +114,189 @@
  "mix_win_red_green": {
   "sv": "Rött och grönt blir brunt!",
   "en": "Red and green make brown!"
+ },
+ "tower_intro": {
+  "sv": "Bygg ett högt torn! Dra en bit och släpp den.",
+  "en": "Build a tall tower! Drag a piece and let go."
+ },
+ "tower_goal": {
+  "sv": "Bygg upp till den streckade linjen!",
+  "en": "Build up to the dotted line!"
+ },
+ "tower_turn": {
+  "sv": "Tryck på en bit för att vrida den.",
+  "en": "Tap a piece to turn it."
+ },
+ "tower_win": {
+  "sv": "Vilket högt torn! Hurra!",
+  "en": "What a tall tower! Hooray!"
+ },
+ "tower_fall": {
+  "sv": "Hoppsan! Nu bygger vi igen!",
+  "en": "Oops! Let's build again!"
+ },
+ "n_1": {
+  "sv": "Ett.",
+  "en": "One."
+ },
+ "count_win_1": {
+  "sv": "Ja! Det är ett!",
+  "en": "Yes! There is one!"
+ },
+ "n_2": {
+  "sv": "Två.",
+  "en": "Two."
+ },
+ "count_win_2": {
+  "sv": "Ja! Det är två!",
+  "en": "Yes! There are two!"
+ },
+ "n_3": {
+  "sv": "Tre.",
+  "en": "Three."
+ },
+ "count_win_3": {
+  "sv": "Ja! Det är tre!",
+  "en": "Yes! There are three!"
+ },
+ "n_4": {
+  "sv": "Fyra.",
+  "en": "Four."
+ },
+ "count_win_4": {
+  "sv": "Ja! Det är fyra!",
+  "en": "Yes! There are four!"
+ },
+ "n_5": {
+  "sv": "Fem.",
+  "en": "Five."
+ },
+ "count_win_5": {
+  "sv": "Ja! Det är fem!",
+  "en": "Yes! There are five!"
+ },
+ "n_6": {
+  "sv": "Sex.",
+  "en": "Six."
+ },
+ "count_win_6": {
+  "sv": "Ja! Det är sex!",
+  "en": "Yes! There are six!"
+ },
+ "n_7": {
+  "sv": "Sju.",
+  "en": "Seven."
+ },
+ "count_win_7": {
+  "sv": "Ja! Det är sju!",
+  "en": "Yes! There are seven!"
+ },
+ "n_8": {
+  "sv": "Åtta.",
+  "en": "Eight."
+ },
+ "count_win_8": {
+  "sv": "Ja! Det är åtta!",
+  "en": "Yes! There are eight!"
+ },
+ "n_9": {
+  "sv": "Nio.",
+  "en": "Nine."
+ },
+ "count_win_9": {
+  "sv": "Ja! Det är nio!",
+  "en": "Yes! There are nine!"
+ },
+ "n_10": {
+  "sv": "Tio.",
+  "en": "Ten."
+ },
+ "count_win_10": {
+  "sv": "Ja! Det är tio!",
+  "en": "Yes! There are ten!"
+ },
+ "count_how": {
+  "sv": "Hur många var det?",
+  "en": "How many were there?"
+ },
+ "count_ask_cat": {
+  "sv": "Hur många katter är det? Tryck på dem och räkna!",
+  "en": "How many cats are there? Tap them and count!"
+ },
+ "sh_ask_cat": {
+  "sv": "Var är skuggan av katten?",
+  "en": "Where is the shadow of the cat?"
+ },
+ "sh_win_cat": {
+  "sv": "Ja! Det är katten!",
+  "en": "Yes! It is the cat!"
+ },
+ "count_ask_dog": {
+  "sv": "Hur många hundar är det? Tryck på dem och räkna!",
+  "en": "How many dogs are there? Tap them and count!"
+ },
+ "sh_ask_dog": {
+  "sv": "Var är skuggan av hunden?",
+  "en": "Where is the shadow of the dog?"
+ },
+ "sh_win_dog": {
+  "sv": "Ja! Det är hunden!",
+  "en": "Yes! It is the dog!"
+ },
+ "count_ask_chick": {
+  "sv": "Hur många kycklingar är det? Tryck på dem och räkna!",
+  "en": "How many chicks are there? Tap them and count!"
+ },
+ "sh_ask_chick": {
+  "sv": "Var är skuggan av kycklingen?",
+  "en": "Where is the shadow of the chick?"
+ },
+ "sh_win_chick": {
+  "sv": "Ja! Det är kycklingen!",
+  "en": "Yes! It is the chick!"
+ },
+ "count_ask_fish": {
+  "sv": "Hur många fiskar är det? Tryck på dem och räkna!",
+  "en": "How many fish are there? Tap them and count!"
+ },
+ "sh_ask_fish": {
+  "sv": "Var är skuggan av fisken?",
+  "en": "Where is the shadow of the fish?"
+ },
+ "sh_win_fish": {
+  "sv": "Ja! Det är fisken!",
+  "en": "Yes! It is the fish!"
+ },
+ "count_ask_frog": {
+  "sv": "Hur många grodor är det? Tryck på dem och räkna!",
+  "en": "How many frogs are there? Tap them and count!"
+ },
+ "sh_ask_frog": {
+  "sv": "Var är skuggan av grodan?",
+  "en": "Where is the shadow of the frog?"
+ },
+ "sh_win_frog": {
+  "sv": "Ja! Det är grodan!",
+  "en": "Yes! It is the frog!"
+ },
+ "count_ask_apple": {
+  "sv": "Hur många äpplen är det? Tryck på dem och räkna!",
+  "en": "How many apples are there? Tap them and count!"
+ },
+ "sh_ask_apple": {
+  "sv": "Var är skuggan av äpplet?",
+  "en": "Where is the shadow of the apple?"
+ },
+ "sh_win_apple": {
+  "sv": "Ja! Det är äpplet!",
+  "en": "Yes! It is the apple!"
+ },
+ "sh_ask_car": {
+  "sv": "Var är skuggan av bilen?",
+  "en": "Where is the shadow of the car?"
+ },
+ "sh_win_car": {
+  "sv": "Ja! Det är bilen!",
+  "en": "Yes! It is the car!"
  }
 }
