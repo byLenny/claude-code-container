@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Små spel</title>
+<meta name="claude:search" content="A set of touch-friendly mini games for a four-year-old: mix paint colors and guess the result, build a tower with real physics, count animals and match shadows. Everything is spoken aloud in Swedish or English with pre-recorded voices, needs no reading, and has no scores or failure. Also known as a toddler learning game collection or preschool games app.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="home" class="btn-round" aria-label="Hem" hidden>
+      <svg viewBox="0 0 48 48" width="40" height="40"><path d="M6 24 24 8l18 16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 22v18h24V22" fill="#fff"/><rect x="20" y="28" width="8" height="12" rx="2" fill="#42a5f5"/></svg>
+    </button>
+    <button id="gear" aria-label="Föräldrar / Parents"><span class="ring"></span>
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="6.5"/></svg>
+    </button>
+  </header>
+  <main id="stage"></main>
+  <footer id="caption" aria-live="polite"></footer>
+</div>
+<div id="parent" hidden></div>
+
+<script src="app.js"></script>
+<script src="games/mix.js"></script>
+<script>KG.start();</script>
+</body>
+</html>

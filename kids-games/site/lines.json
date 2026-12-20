@@ -1,0 +1,118 @@
+{
+ "game_mix": {
+  "sv": "Blanda färger",
+  "en": "Mix colors"
+ },
+ "game_tower": {
+  "sv": "Bygg ett torn",
+  "en": "Build a tower"
+ },
+ "game_count": {
+  "sv": "Räkna djuren",
+  "en": "Count the animals"
+ },
+ "game_shadow": {
+  "sv": "Hitta skuggan",
+  "en": "Find the shadow"
+ },
+ "fb_try": {
+  "sv": "Prova igen!",
+  "en": "Try again!"
+ },
+ "mix_tap": {
+  "sv": "Tryck på burkarna och häll i skålen!",
+  "en": "Tap the jars to pour them into the bowl!"
+ },
+ "mix_pick": {
+  "sv": "Vilken färg blev det?",
+  "en": "Which color did it make?"
+ },
+ "c_red": {
+  "sv": "Rött.",
+  "en": "Red."
+ },
+ "c_yellow": {
+  "sv": "Gult.",
+  "en": "Yellow."
+ },
+ "c_blue": {
+  "sv": "Blått.",
+  "en": "Blue."
+ },
+ "c_white": {
+  "sv": "Vitt.",
+  "en": "White."
+ },
+ "c_green": {
+  "sv": "Grönt.",
+  "en": "Green."
+ },
+ "c_orange": {
+  "sv": "Orange.",
+  "en": "Orange."
+ },
+ "c_purple": {
+  "sv": "Lila.",
+  "en": "Purple."
+ },
+ "c_pink": {
+  "sv": "Rosa.",
+  "en": "Pink."
+ },
+ "c_brown": {
+  "sv": "Brunt.",
+  "en": "Brown."
+ },
+ "c_lightblue": {
+  "sv": "Ljusblått.",
+  "en": "Light blue."
+ },
+ "mix_ask_red_yellow": {
+  "sv": "Vad blir det när vi blandar rött och gult?",
+  "en": "What do we get when we mix red and yellow?"
+ },
+ "mix_win_red_yellow": {
+  "sv": "Rött och gult blir orange!",
+  "en": "Red and yellow make orange!"
+ },
+ "mix_ask_blue_yellow": {
+  "sv": "Vad blir det när vi blandar blått och gult?",
+  "en": "What do we get when we mix blue and yellow?"
+ },
+ "mix_win_blue_yellow": {
+  "sv": "Blått och gult blir grönt!",
+  "en": "Blue and yellow make green!"
+ },
+ "mix_ask_red_blue": {
+  "sv": "Vad blir det när vi blandar rött och blått?",
+  "en": "What do we get when we mix red and blue?"
+ },
+ "mix_win_red_blue": {
+  "sv": "Rött och blått blir lila!",
+  "en": "Red and blue make purple!"
+ },
+ "mix_ask_red_white": {
+  "sv": "Vad blir det när vi blandar rött och vitt?",
+  "en": "What do we get when we mix red and white?"
+ },
+ "mix_win_red_white": {
+  "sv": "Rött och vitt blir rosa!",
+  "en": "Red and white make pink!"
+ },
+ "mix_ask_blue_white": {
+  "sv": "Vad blir det när vi blandar blått och vitt?",
+  "en": "What do we get when we mix blue and white?"
+ },
+ "mix_win_blue_white": {
+  "sv": "Blått och vitt blir ljusblått!",
+  "en": "Blue and white make light blue!"
+ },
+ "mix_ask_red_green": {
+  "sv": "Vad blir det när vi blandar rött och grönt?",
+  "en": "What do we get when we mix red and green?"
+ },
+ "mix_win_red_green": {
+  "sv": "Rött och grönt blir brunt!",
+  "en": "Red and green make brown!"
+ }
+}
