@@ -596,4 +596,20 @@
   }
   renderTabs();
   loadShell();
+  // Soft keyboard: Android Chrome can shrink the layout (interactive-widget in the
+  // viewport meta); iOS Safari can't, so size the shell to the visual viewport
+  // so the terminal's prompt stays above the keyboard, then let xterm refit.
+  if (window.visualViewport) {
+    var vv = window.visualViewport;
+    var fit = function () {
+      var kb = window.innerHeight - vv.height - vv.offsetTop > 80;
+      document.body.style.height = kb ? vv.height + 'px' : '';
+      if (kb) { window.scrollTo(0, 0); }
+      document.querySelectorAll('.tabpanel iframe').forEach(function (f) {
+        try { f.contentWindow.dispatchEvent(new Event('resize')); } catch (e) { /* cross-origin or not loaded */ }
+      });
+    };
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+  }
 })();
