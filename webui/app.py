@@ -385,7 +385,19 @@ def git_summary(repo: str) -> dict | None:
     return {"branch": branch, "changed": changed}
 
 
-_update_state = {"checked": 0.0, "available": False, "running": False}
+_update_state: dict = {
+    "checked": 0.0, "available": False, "running": False, "current": "", "latest": "", "changes": [],
+}
+
+
+def parse_update_output(output: str) -> dict:
+    """Pull the running and latest commit ids and the pending commit list out
+    of update-self.sh --check output ('Update available: abc1234 -> def5678')."""
+    m = re.search(r"Update available: (\w+) -> (\w+)", output)
+    if not m:
+        return {"current": "", "latest": "", "changes": []}
+    changes = [ln.strip() for ln in output.splitlines() if re.match(r"^  [0-9a-f]{7,} ", ln)]
+    return {"current": m.group(1), "latest": m.group(2), "changes": changes}
 
 
 def update_available() -> bool:
@@ -395,8 +407,9 @@ def update_available() -> bool:
         _update_state["running"] = True
 
         def check() -> None:
-            code, _ = run_update_script("--check")
+            code, out = run_update_script("--check")
             _update_state["available"] = code == UPDATE_AVAILABLE_EXIT
+            _update_state.update(parse_update_output(out))
             _update_state["checked"] = time.time()
             _update_state["running"] = False
 
@@ -410,7 +423,7 @@ def blocked_items(sessions: list[dict]) -> list[dict]:
     if egress_status():
         items += [{"kind": "host", "host": h} for h in recent_egress_denials(5)]
     if update_available():
-        items.append({"kind": "update"})
+        items.append({"kind": "update", **{k: _update_state[k] for k in ("current", "latest", "changes")}})
     return items
 
 
@@ -494,6 +507,7 @@ def dashboard_context() -> dict:
         "agent_config": agent_config_status(),
         "pending_adds": addrepo.pending_list(),
         "trusted_owners": trusted_owners(),
+        "update_info": {"latest": _update_state["latest"] if _update_state["available"] else ""},
         "blocked": blocked_items(sessions),
     }
 

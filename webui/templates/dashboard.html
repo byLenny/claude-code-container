@@ -22,7 +22,7 @@
                   <button type="submit" class="primary">Allow</button>
                 </form>
               {% elif b.kind == 'update' %}
-                <span class="grow">An update is available.</span>
+                <span class="grow">An update is available{% if b.latest %}: you are on <code>{{ b.current }}</code>, the new version is <code>{{ b.latest }}</code>{% endif %}.{% if b.changes %}<details class="muted"><summary>{{ b.changes|length }} change{{ '' if b.changes|length == 1 else 's' }}</summary><ul>{% for c in b.changes %}<li><code>{{ c }}</code></li>{% endfor %}</ul></details>{% endif %}</span>
                 <form method="post" action="/update/apply"
                       data-confirm="Update to the latest version and restart the container? Every Remote Control server and terminal session in it stops and comes back up.">
                   <button type="submit" class="primary">Update &amp; restart</button>
@@ -265,7 +265,7 @@
         <div class="row">
           <div class="grow">
             <div>{% if version %}<code>{{ version }}</code>{% else %}unknown version{% endif %}</div>
-            <div class="muted">self-updating from origin</div>
+            <div class="muted">{% if update_info.latest %}update available: <code>{{ update_info.latest }}</code>{% else %}self-updating from origin{% endif %}</div>
           </div>
           <form method="post" action="/update/check">
             <button type="submit">Check for updates</button>
